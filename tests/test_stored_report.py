@@ -61,3 +61,12 @@ def test_the_digests_still_verify_after_a_round_trip():
     assert canonical_digest(_stored(live).to_dict()["findings"]) == canonical_digest(
         json.loads(json.dumps(live.to_dict(), default=str))["findings"]
     )
+
+
+@pytest.mark.parametrize("locale", ["en", "it"])
+def test_sarif_from_stored_json_is_identical(locale):
+    """`scanprivacy sarif` only ever sees a saved result."""
+    from scanprivacy.report.sarif import build_sarif
+
+    live = _helpers._synthetic_result()
+    assert build_sarif(_stored(live), locale) == build_sarif(live, locale)
