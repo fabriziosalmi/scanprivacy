@@ -6,6 +6,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 
 - Site: the landing page exists in English and in Italian (`/it/`), written first for readers who are not technical, with a consulting section. Install, CI, method and limits are on their own pages (`/developers/`, `/it/sviluppatori/`). The report card gives each finding a plain sentence chosen by rule id (`site/plain.json`). A first visit to `/` from a browser whose first language is Italian goes to `/it/`; nothing is stored unless the visitor clicks the language link. The example report is observed once and published in both languages (`site/make_example.py`). The contact e-mail address comes from the `SITE_CONTACT_EMAIL` repository variable.
 
+## [0.1.7]
+
+- A host the privacy notice names by its address is declared: `PM-DIS-01` no longer fires for a service the catalogue does not know when the notice writes its address ("an instance run by the publisher at umami.example.net"). Only the privacy or cookie notice counts, every observed host has to be written (or its bare domain), and a sentence that denies the host does not count.
+- Saying that no `_ga` cookie is set no longer counts as denying Google Analytics, so a notice that then states it uses the tool is not reported as contradicting the site.
+- Art. 13: more ordinary wordings are read as stating recipients and purposes ("the site is hosted by ...", "used only to ...", "for the following purposes", "for one purpose only" and the Italian forms). Link disclaimers, denials and terms of use do not count. On the labelled corpus: precision 0.93 and recall 0.90 overall, 0.98 and 0.91 on the held-out documents; recall for purposes goes from 0.90 to 0.95.
+- Reports are headed with what was observed. A scan of `chat.example.com` was titled "example.com", which reads as an assessment of the whole domain; the title now names the host, with the first path segment when it reads as a name. Credentials, parameters and deeper segments never go into the title.
+- The areas a finding belongs to are named in the reader's language. The Italian report printed identifiers such as `supply-chain`.
+- A report rebuilt from a stored result reads like the live one, SARIF included. The API after a restart, and anything reading a saved JSON, printed internal codes such as `non_eea` and `tracking`.
+- CI runs the suite on Python 3.14 as well, and the package declares it: it is what Homebrew installs.
+
 ## [0.1.6]
 
 - Reports read correctly again: 0.1.5 shipped headlines such as `Privacy assessment) {domain}` and many sentences punctuated with colons, left by a mechanical removal of long dashes. 151 lines repaired, punctuation only, and a test now rejects a catalogue sentence with an unclosed parenthesis or quote.

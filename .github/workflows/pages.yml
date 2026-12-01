@@ -3,7 +3,7 @@
 # The example report is made here, at deploy time, by this engine, against the
 # author's own site. It is not committed: a scan result names a site and grades
 # it, and tests/test_repo_hygiene.py keeps those out of the repository. Making it
-# on every deploy (and weekly) also means the example is never older than the
+# on every deploy, weekly and after every release keeps the example close to the
 # engine that produced it. If the scan fails, the site is published without it.
 
 name: pages
@@ -14,6 +14,12 @@ on:
     paths: ["site/**", "docs/**", ".github/workflows/pages.yml"]
   schedule:
     - cron: "17 4 * * 1"
+  # A release changes what the example report says without touching site/ or docs/.
+  # The release workflow runs on the tag and Pages takes deployments from main only,
+  # so this follows it and builds main.
+  workflow_run:
+    workflows: [release]
+    types: [completed]
   workflow_dispatch:
 
 permissions:
@@ -25,6 +31,9 @@ concurrency:
 
 jobs:
   build:
+    if: >-
+      github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1

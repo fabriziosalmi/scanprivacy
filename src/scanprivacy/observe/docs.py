@@ -16,6 +16,7 @@ from dataclasses import dataclass, field
 from typing import Any
 from urllib.parse import urlsplit
 
+import tldextract
 from playwright.async_api import Browser
 
 from ..config import DEFAULTS, UA, Settings
@@ -79,9 +80,23 @@ ART13_ELEMENTS: dict[str, re.Pattern[str]] = {
         r"(?:personal\s+)?(?:information|data)(?:\s+you\s+provide)?\s+(?:to|for|in\s+the\s+following)|"
         r"what\s+(?:personal\s+)?(?:data|information)\s+[^.]{0,60}?\band\s+why\b|"
         r"why\s+we\s+(?:process|collect|use)|"
+        # "for the following purposes", "for one purpose only": a list or a single purpose being
+        # announced. Only in a sentence that speaks of data and denies nothing: terms of use
+        # ("you may not copy this for the following purposes") say it too.
+        r"(?:^|[.!?]\s)(?:(?!\b(?:not|never|no|non|vietato|nessun[ao]?|cannot|refuse[sd]?|prohibited|forbidden|\w+n['’]t)\b)[^.!?])*?"
+        r"\b(?:data|information|address|process\w*|dat[io]|informazion[ei]|indirizzo|trattat[oi]|trattiamo)\b"
+        r"(?:(?!\b(?:not|never|no|non|vietato|nessun[ao]?|cannot|refuse[sd]?|prohibited|forbidden|\w+n['’]t)\b)[^.!?]){0,120}?"
+        r"\b(?:for\s+(?:one|a\s+single|the\s+following)\s+purposes?|"
+        r"per\s+(?:un\s+(?:solo|unico)\s+scopo|i\s+seguenti\s+scopi))\b|"
         r"why\s+(?:it\s+is|they\s+are|(?:personal\s+)?(?:data|information)\s+(?:is|are))\s+"
         r"(?:processed|collected|used)|"
-        r"zwecke\s+der\s+verarbeitung",
+        r"zwecke\s+der\s+verarbeitung|"
+        # the purpose said as what the data is used for, without the word
+        # Each form needs its subject, or terms of use and ordinary prose match.
+        r"\b(?:data|information|address|logs?|it|they)\s+(?:is|are)\s+used\s+only\s+to\b|"
+        r"(?<!unable )(?<!impossible )\bto\s+serve\s+(?:it\s+and\s+protect\b|the\s+(?:page|site)(?=\s*(?:[.,;:]|and\s+(?:to\s+)?protect|$)))|"
+        r"\b(?:dat[oi]|indirizzo\s+ip|informazioni|log)\s+(?:è|e'|sono|viene|vengono)\s+usat[oiae]\s+solo\s+per\b|"
+        r"\bper\s+erogare\s+(?:la\s+pagina|il\s+sito)\b",
         re.I,
     ),
     "legal_basis": re.compile(
@@ -96,7 +111,13 @@ ART13_ELEMENTS: dict[str, re.Pattern[str]] = {
         # recipients without the word. Bare "third party" is deliberately not
         # here: it also means third-party cookies and links.
         r"service\s+providers?|sub-?processors?|contractors?|vendors?|"
-        r"soggetti\s+terzi|fornitori\s+di\s+servizi|comunicat[oi]\s+a\b",
+        r"soggetti\s+terzi|fornitori\s+di\s+servizi|comunicat[oi]\s+a\b|"
+        # a static site's whole list of recipients is often one sentence naming who hosts it
+        # The subject has to be this site: "links to websites hosted by others" is boilerplate.
+        r"\b(?:(?:this|the|our)\s+(?:(?:static|whole|entire|documentation|project)\s+)?(?:web)?(?:sites?|pages?)|it)\s+(?:is|are)\s+"
+        r"(?:hosted|served)\s+by\b(?!\s+(?:this|the\s+same|our|my\b|me\b|us\b|ourselves|others|their|another))|"
+        r"\b(?:(?:il|questo|il\s+presente)\s+(?:nostro\s+)?sito(?:\s+web)?|la\s+pagina|le\s+pagine)\s+"
+        r"(?:è|e'|sono)\s+ospitat[oiae]\s+(?:da|su)\b(?!\s+(?:questo|nostr|noi\b|un\s+nostro|lo\s+stesso|(?:un\s+)?server\s+(?:propri|di\s+nostra)))",
         re.I,
     ),
     "transfers": re.compile(
@@ -324,6 +345,16 @@ def _snippet(text: str, match: re.Match[str] | None, width: int = 110) -> str:
     return ("… " if start else "") + text[start:end].strip() + (" …" if end < len(text) else "")
 
 
+def _affirmed(low: str, alias: str) -> bool | None:
+    """True if `alias` is mentioned outside a denial, False if only inside one."""
+    seen = None
+    for m in re.finditer(rf"(?<!\w){re.escape(alias)}(?!\w)", low):
+        if not _is_negated(low, m):
+            return True
+        seen = False
+    return seen
+
+
 def _declared_vendors(text: str, vendors: list[Vendor]) -> tuple[list[str], list[str]]:
     """Which vendors the document names, and which it names only to deny.
 
@@ -335,22 +366,59 @@ def _declared_vendors(text: str, vendors: list[Vendor]) -> tuple[list[str], list
     declared: list[str] = []
     negated: list[str] = []
     for v in vendors:
+        cookie_denied = False
         for alias in sorted(aliases_for(v.id)):
-            if not alias:
+            mention = _affirmed(low, alias) if alias else None
+            if mention is None:
                 continue
-            hit = None
-            for m in re.finditer(rf"(?<!\w){re.escape(alias)}(?!\w)", low):
-                if not _is_negated(low, m):
-                    hit = m
-                    break
-                hit = hit or False  # seen, but only inside a denial
-            if hit:
+            if mention:
                 declared.append(v.id)
                 break
-            if hit is False:
+            if alias.startswith("_"):
+                # "we set no _ga cookie" is about the cookie: the names still to come decide
+                cookie_denied = True
+                continue
+            negated.append(v.id)
+            break
+        else:
+            if cookie_denied:
                 negated.append(v.id)
-                break
     return sorted(set(declared)), sorted(set(negated))
+
+
+# A bare address is easy to deny in more ways than a product name, and a missed denial silences a
+# finding, so this path reads more negations than the vendor one.
+_HOST_DENIAL = re.compile(
+    _NEGATION.pattern
+    + r"|\b(never|not|mai|removed|rimoss[oaie]|nothing|none|cannot|dont|stopped|avoid(?:s|ed)?|blocks?|blocked|"
+    r"nulla|bloccat[oaie]|evitiamo)\b|n['\u2019]t\b",
+    re.I,
+)
+
+
+def names_host(text: str, host: str) -> bool:
+    """Whether a notice writes `host`, or the bare domain it belongs to, other than to deny it.
+
+    The catalogue recognises vendors by name. A host it does not know has no name but its address.
+    The domain is the private-suffix one, so naming one tenant of a shared platform
+    (`a.workers.dev`) says nothing about another, and an e-mail address names nobody.
+    """
+    if not host:
+        return False
+    host = host.lower().strip(".")
+    parts = tldextract.extract(host, include_psl_private_domains=True)
+    own = f"{parts.domain}.{parts.suffix}" if parts.domain and parts.suffix else host
+    # anchored at a word start: unanchored, an unbroken run of text made this quadratic
+    low = re.sub(r"(?<!\S)[^\s@]*@\S*", " ", text.lower())
+    # their full stops would cut a sentence in two and lose the denial before them
+    low = re.sub(r"\b(?:e\.g\.|i\.e\.|ad\s+es\.|p\.\s?es\.)", " ", low)
+    pattern = rf"(?<![\w.-])(?:{re.escape(host)}|{re.escape(own)})(?![\w-]|\.\w)"
+    for match in re.finditer(pattern, low):
+        before = re.split(r"[.;!?]\s", low[max(0, match.start() - 200) : match.start()])[-1]
+        after = re.split(r"[.;:!?](?:\s|$)", low[match.end() : match.end() + 160])[0]
+        if not _HOST_DENIAL.search(before) and not _HOST_DENIAL.search(after):
+            return True
+    return False
 
 
 async def fetch_document(
@@ -411,7 +479,9 @@ async def fetch_document(
                 if vendor.id not in ev.declared_vendors:
                     continue
                 for alias in sorted(aliases_for(vendor.id)):
-                    m = re.search(rf"(?<!\w){re.escape(alias)}(?!\w)", text, re.I)
+                    # the quoted passage is the one that declares, not a denial
+                    found = re.finditer(rf"(?<!\w){re.escape(alias)}(?!\w)", text, re.I)
+                    m = next((hit for hit in found if not _is_negated(text, hit)), None)
                     if m:
                         ev.vendor_snippets[vendor.id] = _snippet(text, m)
                         break

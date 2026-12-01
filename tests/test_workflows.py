@@ -100,3 +100,15 @@ def test_the_check_would_notice_an_unpinned_reference(tmp_path):
     refs = _uses(bad)
     assert refs == ["actions/checkout@v4"]
     assert not SHA.match(refs[0])
+
+
+def test_the_site_is_rebuilt_after_a_release():
+    """The example report is made at deploy time. An engine fix touches neither site/ nor docs/,
+    so without this the site kept showing the report of the release before the fix. The link is by
+    workflow name, which nothing else checks."""
+    flows = ROOT / ".github" / "workflows"
+    pages = yaml.safe_load((flows / "pages.yml").read_text(encoding="utf-8"))
+    release = yaml.safe_load((flows / "release.yml").read_text(encoding="utf-8"))
+    follows = pages[True]["workflow_run"]  # YAML reads the key `on` as a boolean
+    assert follows == {"workflows": [release["name"]], "types": ["completed"]}
+    assert "workflow_run.conclusion == 'success'" in pages["jobs"]["build"]["if"]

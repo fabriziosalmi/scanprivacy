@@ -1003,3 +1003,24 @@ dpia:
     vulnerable_subjects: Data concerning vulnerable data subjects
     innovative_technology: Innovative use of new technology
     prevents_rights: Processing that prevents data subjects from exercising a right or using a service
+
+area:
+  web: "web"
+  consent: "consent"
+  privacy-engineering: "privacy engineering"
+  application-security: "application security"
+  supply-chain: "supply chain"
+  infrastructure: "infrastructure"
+  identity: "identity"
+  governance: "governance"
+  tls: "TLS"
+  third-parties: "third parties"
+  documentation: "documentation"
+  credentials: "credentials"
+  session: "sessions"
+  inventory: "inventory"
+  transparency: "transparency"
+  storage: "device storage"
+  method: "method"
+  cost: "cost"
+  ai-governance: "AI governance"
