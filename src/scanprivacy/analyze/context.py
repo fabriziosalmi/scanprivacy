@@ -26,7 +26,7 @@ from ..knowledge.registry import (
     vendor_for,
 )
 from ..observe.browser import CookieSet, Observation, Request, StorageEntry
-from ..observe.docs import ART13_CONDITIONAL, DocumentEvidence, names_domain
+from ..observe.docs import ART13_CONDITIONAL, DocumentEvidence, names_host
 
 # Cookie and storage keys that are tracking by construction. Name-based, so it
 # still works when the setting host is first-party: server-side GA4, proxied tag
@@ -484,8 +484,14 @@ def build_context(
         fact.declared_in = [d.kind for d in documents if fact.vendor.id in d.declared_vendors]
         if not fact.vendor.known:
             # an unknown host has no name to look for but its own address
-            domain = fact.vendor.product
-            fact.declared_in = [d.kind for d in documents if d.ok and names_domain(d.text or "", domain)]
+            fact.declared_in = [
+                d.kind
+                for d in documents
+                if d.ok
+                and d.kind in ("privacy", "cookie")
+                and fact.hosts
+                and all(names_host(d.text or "", host) for host in fact.hosts)
+            ]
             fact.declared = bool(fact.declared_in)
 
     # --- cookies and terminal storage, deduplicated across pages

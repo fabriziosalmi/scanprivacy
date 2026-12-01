@@ -4,7 +4,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 
 ## [Unreleased]
 
-- `PM-DIS-01` no longer fires for a host the privacy notice names by its address. A service the catalogue does not know could never be "declared", so a notice reading "an instance run by the publisher at umami.example.net" was reported as not naming it. A denial ("we do not use ...") still does not count.
+- `PM-DIS-01` no longer fires for a host the privacy notice names by its address. A service the catalogue does not know could never be "declared", so a notice reading "an instance run by the publisher at umami.example.net" was reported as not naming it. Only the privacy or cookie notice counts, every observed host has to be written (or its bare domain), an e-mail address names nobody, one tenant of a shared platform does not declare another, and a sentence that denies the host does not count.
 
 ## [0.1.6]
 

@@ -16,6 +16,7 @@ from dataclasses import dataclass, field
 from typing import Any
 from urllib.parse import urlsplit
 
+import tldextract
 from playwright.async_api import Browser
 
 from ..config import DEFAULTS, UA, Settings
@@ -353,18 +354,31 @@ def _declared_vendors(text: str, vendors: list[Vendor]) -> tuple[list[str], list
     return sorted(set(declared)), sorted(set(negated))
 
 
-def names_domain(text: str, domain: str) -> bool:
-    """Whether a document names `domain`, or a host under it, other than to deny it.
+# A bare address is easy to deny in more ways than a product name, and a missed denial silences a
+# finding, so this path reads more negations than the vendor one.
+_HOST_DENIAL = re.compile(_NEGATION.pattern + r"|\b(never|not|mai|removed|rimoss[oaie])\b|n['\u2019]t\b", re.I)
 
-    The catalogue recognises vendors by name. A host it does not know has no name but its address,
-    and a notice that writes that address has said who receives the data: reporting it as
-    undeclared accused sites of omitting exactly what they had written.
+
+def names_host(text: str, host: str) -> bool:
+    """Whether a notice writes `host`, or the bare domain it belongs to, other than to deny it.
+
+    The catalogue recognises vendors by name. A host it does not know has no name but its address.
+    The domain is the private-suffix one, so naming one tenant of a shared platform
+    (`a.workers.dev`) says nothing about another, and an e-mail address names nobody.
     """
-    if not domain:
+    if not host:
         return False
-    low = text.lower()
-    pattern = rf"(?<![\w-])(?:[a-z0-9-]+\.)*{re.escape(domain.lower())}(?![\w-]|\.\w)"
-    return any(not _is_negated(low, match) for match in re.finditer(pattern, low))
+    host = host.lower().strip(".")
+    parts = tldextract.extract(host, include_psl_private_domains=True)
+    own = f"{parts.domain}.{parts.suffix}" if parts.domain and parts.suffix else host
+    low = re.sub(r"\S+@\S+", " ", text.lower())
+    pattern = rf"(?<![\w.-])(?:{re.escape(host)}|{re.escape(own)})(?![\w-]|\.\w)"
+    for match in re.finditer(pattern, low):
+        before = re.split(r"[.;!?]\s", low[max(0, match.start() - 200) : match.start()])[-1]
+        after = re.split(r"[.;:!?](?:\s|$)", low[match.end() : match.end() + 160])[0]
+        if not _HOST_DENIAL.search(before) and not _HOST_DENIAL.search(after):
+            return True
+    return False
 
 
 async def fetch_document(
