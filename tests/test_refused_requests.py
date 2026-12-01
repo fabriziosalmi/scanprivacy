@@ -507,6 +507,87 @@ def test_a_host_reached_by_a_socket_of_the_visit_stays_a_contact(by, seen, monke
     assert [r for r in obs.requests if r.host.startswith("t9.test")]
 
 
+LEAVING = {
+    "beacon when the page is left": "addEventListener('pagehide', () => navigator.sendBeacon('http://t9.test:PORT/beacon', '1'))",
+    "beacon when the page is hidden": "document.addEventListener('visibilitychange', () => navigator.sendBeacon('http://t9.test:PORT/beacon', '1'))",
+    "request that outlives the page": "addEventListener('pagehide', () => fetch('http://t9.test:PORT/beacon', {method: 'POST', mode: 'no-cors', keepalive: true, body: '1'}))",
+}
+
+
+def _visit_with_policy(page, *, link: str = "", path: str = "/"):
+    """`page` is served with a policy that refuses images of others and nothing else."""
+
+    class Handler(BaseHTTPRequestHandler):
+        def log_message(self, *args):
+            pass
+
+        def do_POST(self):  # noqa: N802
+            self.rfile.read(int(self.headers.get("content-length") or 0))
+            self.do_GET()
+
+        def do_GET(self):  # noqa: N802
+            port = self.server.server_port
+            body, extra, status = "x", {}, 200
+            if self.headers["host"].startswith("t9.test"):
+                ARRIVED.append(self.path)
+            elif self.path == "/old":
+                status, extra = 302, {"location": "/"}
+            elif self.path == "/it":
+                body = "<title>it</title>"
+            else:
+                body = page.replace("PORT", str(port))
+                extra = {"content-security-policy": "img-src 'self'"}
+                if link:
+                    extra["link"] = link.replace("PORT", str(port))
+            raw = body.encode()
+            self.send_response(status)
+            for name, value in {"content-type": "text/html", "content-length": str(len(raw)), **extra}.items():
+                self.send_header(name, value)
+            self.end_headers()
+            self.wfile.write(raw)
+
+    server, port = _serve(Handler)
+    ARRIVED.clear()
+    try:
+        obs, arrived = asyncio.run(_observe_named(f"http://site.localhost:{port}{path}"))
+    finally:
+        server.shutdown()
+    return obs, arrived, [r for r in obs.requests if r.host.startswith("t9.test")]
+
+
+PIXEL = "<img src='http://t9.test:PORT/pixel'>"
+
+
+@pytest.mark.parametrize("code", LEAVING.values(), ids=LEAVING)
+def test_a_host_that_is_told_the_page_is_being_left_stays_a_contact(code):
+    """A site that moves the visitor to their language, with the flush its analytics recommend. What
+    leaves at that moment reaches the host, and no event for it reaches the page."""
+    move = f"<script>{code}; addEventListener('load', () => setTimeout(() => location.replace('/it'), 400))</script>"
+    _, arrived, contacts = _visit_with_policy(move + PIXEL)
+    assert "/beacon" in arrived and "/pixel" not in arrived, "the premise"
+    assert contacts
+
+
+@pytest.mark.parametrize("how", ["link element", "Link header"])
+def test_a_host_the_page_connects_to_ahead_of_use_stays_a_contact(how):
+    element = "<link rel='preconnect' href='http://t9.test:PORT'>" if how == "link element" else ""
+    header = "" if element else "<http://t9.test:PORT>; rel=preconnect"
+    _, _, contacts = _visit_with_policy(element + PIXEL, link=header)
+    assert contacts
+
+
+@pytest.mark.parametrize("path,page", [
+    ("/", PIXEL),
+    ("/old", PIXEL),
+    ("/", "<script>history.pushState({}, '', '/app'); location.hash = 'x'</script>" + PIXEL),
+    ("/", "<iframe src='/it'></iframe><link rel='preconnect' href='http://t8.test:PORT'>" + PIXEL),
+], ids=["plain", "after a redirect of the server", "single-page application", "with a frame and another preconnect"])
+def test_an_ordinary_page_keeps_the_benefit(path, page):
+    obs, arrived, contacts = _visit_with_policy(page, path=path)
+    assert arrived == [] and contacts == []
+    assert [r["reason"] for r in obs.refused_requests] == ["csp"]
+
+
 # --- the limit on recorded requests
 
 def _made(host, depth=0):
