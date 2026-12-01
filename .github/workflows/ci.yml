@@ -31,7 +31,7 @@ jobs:
         # The floor declared in pyproject, the version the images and the action use, and the
         # newest one a user is likely to have: development runs on 3.13, so leaving it out of
         # CI meant the version the author used was the one the suite never tested.
-        python-version: ["3.11", "3.12", "3.13"]
+        python-version: ["3.11", "3.12", "3.13", "3.14"]
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1

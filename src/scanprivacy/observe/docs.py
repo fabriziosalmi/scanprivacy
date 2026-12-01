@@ -16,6 +16,7 @@ from dataclasses import dataclass, field
 from typing import Any
 from urllib.parse import urlsplit
 
+import tldextract
 from playwright.async_api import Browser
 
 from ..config import DEFAULTS, UA, Settings
@@ -79,9 +80,23 @@ ART13_ELEMENTS: dict[str, re.Pattern[str]] = {
         r"(?:personal\s+)?(?:information|data)(?:\s+you\s+provide)?\s+(?:to|for|in\s+the\s+following)|"
         r"what\s+(?:personal\s+)?(?:data|information)\s+[^.]{0,60}?\band\s+why\b|"
         r"why\s+we\s+(?:process|collect|use)|"
+        # "for the following purposes", "for one purpose only": a list or a single purpose being
+        # announced. Only in a sentence that speaks of data and denies nothing: terms of use
+        # ("you may not copy this for the following purposes") say it too.
+        r"(?:^|[.!?]\s)(?:(?!\b(?:not|never|no|non|vietato)\b)[^.!?])*?"
+        r"\b(?:data|information|address|process\w*|dat[io]|informazion[ei]|indirizzo|trattat[oi]|trattiamo)\b"
+        r"(?:(?!\b(?:not|never|no|non|vietato)\b)[^.!?]){0,120}?"
+        r"\b(?:for\s+(?:one|a\s+single|the\s+following)\s+purposes?|"
+        r"per\s+(?:un\s+(?:solo|unico)\s+scopo|i\s+seguenti\s+scopi))\b|"
         r"why\s+(?:it\s+is|they\s+are|(?:personal\s+)?(?:data|information)\s+(?:is|are))\s+"
         r"(?:processed|collected|used)|"
-        r"zwecke\s+der\s+verarbeitung",
+        r"zwecke\s+der\s+verarbeitung|"
+        # the purpose said as what the data is used for, without the word
+        # Each form needs its subject, or terms of use and ordinary prose match.
+        r"\b(?:data|information|address|logs?|it|they)\s+(?:is|are)\s+used\s+only\s+to\b|"
+        r"\bto\s+serve\s+(?:it\s+and\s+protect\b|the\s+(?:page|site)(?=\s*(?:[.,;:]|and\s+(?:to\s+)?protect|$)))|"
+        r"\b(?:dat[oi]|indirizzo\s+ip|informazioni|log)\s+(?:è|e'|sono|viene|vengono)\s+usat[oiae]\s+solo\s+per\b|"
+        r"\bper\s+erogare\s+(?:la\s+pagina|il\s+sito)\b",
         re.I,
     ),
     "legal_basis": re.compile(
@@ -96,7 +111,13 @@ ART13_ELEMENTS: dict[str, re.Pattern[str]] = {
         # recipients without the word. Bare "third party" is deliberately not
         # here: it also means third-party cookies and links.
         r"service\s+providers?|sub-?processors?|contractors?|vendors?|"
-        r"soggetti\s+terzi|fornitori\s+di\s+servizi|comunicat[oi]\s+a\b",
+        r"soggetti\s+terzi|fornitori\s+di\s+servizi|comunicat[oi]\s+a\b|"
+        # a static site's whole list of recipients is often one sentence naming who hosts it
+        # The subject has to be this site: "links to websites hosted by others" is boilerplate.
+        r"\b(?:(?:this|the|these|our)\s+(?:\w+\s+)?(?:web)?(?:sites?|pages?)|it)\s+(?:is|are)\s+"
+        r"(?:hosted|served)\s+by\b(?!\s+(?:this|the\s+same|our|my\b|us\b|ourselves))|"
+        r"\b(?:(?:il|questo|il\s+presente)\s+(?:nostro\s+)?sito(?:\s+web)?|la\s+pagina|le\s+pagine)\s+"
+        r"(?:è|e'|sono)\s+ospitat[oiae]\s+(?:da|su)\b(?!\s+(?:questo|nostr|noi\b|un\s+nostro|lo\s+stesso))",
         re.I,
     ),
     "transfers": re.compile(
@@ -353,6 +374,33 @@ def _declared_vendors(text: str, vendors: list[Vendor]) -> tuple[list[str], list
         elif any(m is False for m in mentions):
             negated.append(v.id)
     return sorted(set(declared)), sorted(set(negated))
+
+
+# A bare address is easy to deny in more ways than a product name, and a missed denial silences a
+# finding, so this path reads more negations than the vendor one.
+_HOST_DENIAL = re.compile(_NEGATION.pattern + r"|\b(never|not|mai|removed|rimoss[oaie])\b|n['\u2019]t\b", re.I)
+
+
+def names_host(text: str, host: str) -> bool:
+    """Whether a notice writes `host`, or the bare domain it belongs to, other than to deny it.
+
+    The catalogue recognises vendors by name. A host it does not know has no name but its address.
+    The domain is the private-suffix one, so naming one tenant of a shared platform
+    (`a.workers.dev`) says nothing about another, and an e-mail address names nobody.
+    """
+    if not host:
+        return False
+    host = host.lower().strip(".")
+    parts = tldextract.extract(host, include_psl_private_domains=True)
+    own = f"{parts.domain}.{parts.suffix}" if parts.domain and parts.suffix else host
+    low = re.sub(r"\S+@\S+", " ", text.lower())
+    pattern = rf"(?<![\w.-])(?:{re.escape(host)}|{re.escape(own)})(?![\w-]|\.\w)"
+    for match in re.finditer(pattern, low):
+        before = re.split(r"[.;!?]\s", low[max(0, match.start() - 200) : match.start()])[-1]
+        after = re.split(r"[.;:!?](?:\s|$)", low[match.end() : match.end() + 160])[0]
+        if not _HOST_DENIAL.search(before) and not _HOST_DENIAL.search(after):
+            return True
+    return False
 
 
 async def fetch_document(
