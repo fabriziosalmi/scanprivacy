@@ -4,7 +4,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 
 ## [Unreleased]
 
-- A contact is what left the browser, as its network stack reports it. A request that was only announced is no longer listed: one refused by the page's Content-Security-Policy or as mixed content (kept in the evidence under `refused_requests`), one queued for the whole visit on a slow page, one held by the page's service worker. A page whose policy blocked a third-party script was reported as contacting that company. Requests that left and got no answer are now listed: still in flight when the visit ends, or answered with a redirect the browser refused. This holds for the command line and the GitHub Action. In the HTTP API, which holds every request to judge it, and in frames of another site, a blocked request is still listed as a contact.
+- A request that was announced and never left the browser is no longer listed as a contact, as the browser's network stack reports it: one refused by the page's Content-Security-Policy or as mixed content (kept in the evidence under `refused_requests`), one queued for the whole visit on a slow page, one held by the page's service worker. A page whose policy blocked a third-party script was reported as contacting that company. Requests that left and got no answer are now listed: still in flight when the visit ends, or answered with a redirect the browser refused. This holds for the command line and the GitHub Action. In the HTTP API, which holds every request to judge it, and in frames of another site, a blocked request is still listed as a contact.
 
 ## [0.1.7]
 
