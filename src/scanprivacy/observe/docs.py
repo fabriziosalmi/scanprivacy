@@ -83,9 +83,9 @@ ART13_ELEMENTS: dict[str, re.Pattern[str]] = {
         # "for the following purposes", "for one purpose only": a list or a single purpose being
         # announced. Only in a sentence that speaks of data and denies nothing: terms of use
         # ("you may not copy this for the following purposes") say it too.
-        r"(?:^|[.!?]\s)(?:(?!\b(?:not|never|no|non|vietato)\b)[^.!?])*?"
+        r"(?:^|[.!?]\s)(?:(?!\b(?:not|never|no|non|vietato|nessun[ao]?|cannot|refuse[sd]?|prohibited|forbidden|\w+n['’]t)\b)[^.!?])*?"
         r"\b(?:data|information|address|process\w*|dat[io]|informazion[ei]|indirizzo|trattat[oi]|trattiamo)\b"
-        r"(?:(?!\b(?:not|never|no|non|vietato)\b)[^.!?]){0,120}?"
+        r"(?:(?!\b(?:not|never|no|non|vietato|nessun[ao]?|cannot|refuse[sd]?|prohibited|forbidden|\w+n['’]t)\b)[^.!?]){0,120}?"
         r"\b(?:for\s+(?:one|a\s+single|the\s+following)\s+purposes?|"
         r"per\s+(?:un\s+(?:solo|unico)\s+scopo|i\s+seguenti\s+scopi))\b|"
         r"why\s+(?:it\s+is|they\s+are|(?:personal\s+)?(?:data|information)\s+(?:is|are))\s+"
@@ -94,7 +94,7 @@ ART13_ELEMENTS: dict[str, re.Pattern[str]] = {
         # the purpose said as what the data is used for, without the word
         # Each form needs its subject, or terms of use and ordinary prose match.
         r"\b(?:data|information|address|logs?|it|they)\s+(?:is|are)\s+used\s+only\s+to\b|"
-        r"\bto\s+serve\s+(?:it\s+and\s+protect\b|the\s+(?:page|site)(?=\s*(?:[.,;:]|and\s+(?:to\s+)?protect|$)))|"
+        r"(?<!unable )(?<!impossible )\bto\s+serve\s+(?:it\s+and\s+protect\b|the\s+(?:page|site)(?=\s*(?:[.,;:]|and\s+(?:to\s+)?protect|$)))|"
         r"\b(?:dat[oi]|indirizzo\s+ip|informazioni|log)\s+(?:è|e'|sono|viene|vengono)\s+usat[oiae]\s+solo\s+per\b|"
         r"\bper\s+erogare\s+(?:la\s+pagina|il\s+sito)\b",
         re.I,
@@ -114,10 +114,10 @@ ART13_ELEMENTS: dict[str, re.Pattern[str]] = {
         r"soggetti\s+terzi|fornitori\s+di\s+servizi|comunicat[oi]\s+a\b|"
         # a static site's whole list of recipients is often one sentence naming who hosts it
         # The subject has to be this site: "links to websites hosted by others" is boilerplate.
-        r"\b(?:(?:this|the|these|our)\s+(?:\w+\s+)?(?:web)?(?:sites?|pages?)|it)\s+(?:is|are)\s+"
-        r"(?:hosted|served)\s+by\b(?!\s+(?:this|the\s+same|our|my\b|us\b|ourselves))|"
+        r"\b(?:(?:this|the|our)\s+(?:(?:static|whole|entire|documentation|project)\s+)?(?:web)?(?:sites?|pages?)|it)\s+(?:is|are)\s+"
+        r"(?:hosted|served)\s+by\b(?!\s+(?:this|the\s+same|our|my\b|me\b|us\b|ourselves|others|their|another))|"
         r"\b(?:(?:il|questo|il\s+presente)\s+(?:nostro\s+)?sito(?:\s+web)?|la\s+pagina|le\s+pagine)\s+"
-        r"(?:è|e'|sono)\s+ospitat[oiae]\s+(?:da|su)\b(?!\s+(?:questo|nostr|noi\b|un\s+nostro|lo\s+stesso))",
+        r"(?:è|e'|sono)\s+ospitat[oiae]\s+(?:da|su)\b(?!\s+(?:questo|nostr|noi\b|un\s+nostro|lo\s+stesso|(?:un\s+)?server\s+(?:propri|di\s+nostra)))",
         re.I,
     ),
     "transfers": re.compile(
@@ -366,19 +366,34 @@ def _declared_vendors(text: str, vendors: list[Vendor]) -> tuple[list[str], list
     declared: list[str] = []
     negated: list[str] = []
     for v in vendors:
-        mentions = [_affirmed(low, alias) for alias in sorted(aliases_for(v.id)) if alias]
-        # One plain mention under any name is a declaration, whatever else is
-        # denied: "we set no _ga cookie. We use Google Analytics" declares it.
-        if any(m is True for m in mentions):
-            declared.append(v.id)
-        elif any(m is False for m in mentions):
+        cookie_denied = False
+        for alias in sorted(aliases_for(v.id)):
+            mention = _affirmed(low, alias) if alias else None
+            if mention is None:
+                continue
+            if mention:
+                declared.append(v.id)
+                break
+            if alias.startswith("_"):
+                # "we set no _ga cookie" is about the cookie: the names still to come decide
+                cookie_denied = True
+                continue
             negated.append(v.id)
+            break
+        else:
+            if cookie_denied:
+                negated.append(v.id)
     return sorted(set(declared)), sorted(set(negated))
 
 
 # A bare address is easy to deny in more ways than a product name, and a missed denial silences a
 # finding, so this path reads more negations than the vendor one.
-_HOST_DENIAL = re.compile(_NEGATION.pattern + r"|\b(never|not|mai|removed|rimoss[oaie])\b|n['\u2019]t\b", re.I)
+_HOST_DENIAL = re.compile(
+    _NEGATION.pattern
+    + r"|\b(never|not|mai|removed|rimoss[oaie]|nothing|none|cannot|dont|stopped|avoid(?:s|ed)?|blocks?|blocked|"
+    r"nulla|bloccat[oaie]|evitiamo)\b|n['\u2019]t\b",
+    re.I,
+)
 
 
 def names_host(text: str, host: str) -> bool:
@@ -393,7 +408,10 @@ def names_host(text: str, host: str) -> bool:
     host = host.lower().strip(".")
     parts = tldextract.extract(host, include_psl_private_domains=True)
     own = f"{parts.domain}.{parts.suffix}" if parts.domain and parts.suffix else host
-    low = re.sub(r"\S+@\S+", " ", text.lower())
+    # anchored at a word start: unanchored, an unbroken run of text made this quadratic
+    low = re.sub(r"(?<!\S)[^\s@]*@\S*", " ", text.lower())
+    # their full stops would cut a sentence in two and lose the denial before them
+    low = re.sub(r"\b(?:e\.g\.|i\.e\.|ad\s+es\.|p\.\s?es\.)", " ", low)
     pattern = rf"(?<![\w.-])(?:{re.escape(host)}|{re.escape(own)})(?![\w-]|\.\w)"
     for match in re.finditer(pattern, low):
         before = re.split(r"[.;!?]\s", low[max(0, match.start() - 200) : match.start()])[-1]

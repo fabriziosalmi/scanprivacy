@@ -9,6 +9,7 @@ the reproducibility record stay meaningful across translations.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterable
 
 from dataclasses import dataclass, field
@@ -460,13 +461,21 @@ def observed_name(result: ScanResult) -> str:
     A title travels further than the report body, so nothing that can carry a secret goes in it: no
     user name or password, no `;parameters`, no deeper path, which is where reset tokens live.
     """
-    parts = urlsplit(result.final_url or result.url or "")
+    fallback = (result.site or {}).get("domain") or result.url
     try:
-        host, port = (parts.hostname or ""), parts.port
+        parts = urlsplit(result.final_url or result.url or "")
+        host = parts.hostname or ""
+    except ValueError:  # not an address at all
+        return fallback
+    try:
+        port = parts.port
     except ValueError:  # a port that is not a number
-        host, port = (parts.hostname or ""), None
+        port = None
+    # an "@" after the host is a password with an unescaped slash: none of it can be trusted
+    if "@" in parts.path and port is not None:
+        return fallback
     if not host:
-        return (result.site or {}).get("domain") or result.url
+        return fallback
     if "." in host.removeprefix("www."):
         host = host.removeprefix("www.")
     if ":" in host:
@@ -474,7 +483,9 @@ def observed_name(result: ScanResult) -> str:
     if port and port != {"http": 80, "https": 443}.get(parts.scheme):
         host = f"{host}:{port}"
     segment = parts.path.strip("/").split("/")[0].split(";")[0]
-    return f"{host}/{segment}" if 0 < len(segment) <= 40 else host
+    # only what reads as a name: letters, with at most two short runs of digits
+    plain = re.fullmatch(r"[A-Za-z][A-Za-z_-]*(?:\d{1,4}[A-Za-z_-]*){0,2}", segment)
+    return f"{host}/{segment}" if plain and len(segment) <= 40 else host
 
 
 def render_scan(result: ScanResult, t: Translator) -> RenderedScan:
