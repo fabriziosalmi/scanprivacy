@@ -6,7 +6,7 @@ from __future__ import annotations
 from ..core.models import ScanResult
 from ..i18n.escaping import md_code, md_escape
 from ..i18n.translator import DEFAULT_LOCALE, Translator
-from .render import scan_posture_rows, render_finding, render_scan
+from .render import limits_text, planned_pages, render_finding, render_scan, rerun_steps, scan_posture_rows
 
 
 def render(result: ScanResult, locale: str = DEFAULT_LOCALE, include_graph: bool = True) -> str:
@@ -175,10 +175,6 @@ def render(result: ScanResult, locale: str = DEFAULT_LOCALE, include_graph: bool
 
     plan = (result.observation or {}).get("page_plan") or []
     if len(plan) > 1:
-        observed = {
-            page.get("final_url") or page.get("url"): page
-            for page in (result.observation or {}).get("pages") or []
-        }
         add(f"## {t.t('report.headings.pages')}")
         add("")
         add(t.t("report.legend.pages"))
@@ -188,11 +184,12 @@ def render(result: ScanResult, locale: str = DEFAULT_LOCALE, include_graph: bool
             f"| {t.t('report.labels.status')} | {t.t('report.labels.requests_count')} |"
         )
         add("|---:|---|---|---:|---:|")
-        for index, planned in enumerate(plan, start=1):
-            page = observed.get(planned["url"]) or {}
+        for index, (planned, page) in enumerate(planned_pages(result.observation), start=1):
+            # a page that was not visited has no request count: zero would say it was, and was clean
+            count = "-" if page is None else len(page.get("requests") or [])
             add(
                 f"| {index} | {md_code(planned['url'])} | {t.t('page_kind.' + planned.get('kind', 'other'))} "
-                f"| {page.get('status') or '-'} | {len(page.get('requests') or [])} |"
+                f"| {(page or {}).get('status') or '-'} | {count} |"
             )
         add("")
 
@@ -213,10 +210,11 @@ def render(result: ScanResult, locale: str = DEFAULT_LOCALE, include_graph: bool
         add("")
         add("```bash")
         # inside a fence, so no Markdown escaping, but a line break must not end the fence
-        params = {k: " ".join(str(v).split()) for k, v in (record.get("rerun_params") or {}).items()}
-        for step in plain.items(record.get("rerun_key", "record.rerun"), **params):
+        for step in rerun_steps(record, plain):
             add(step)
         add("```")
+        add("")
+        add(t.t("record.rerun_note"))
         add("")
 
     if include_graph and result.graph:
@@ -235,7 +233,7 @@ def render(result: ScanResult, locale: str = DEFAULT_LOCALE, include_graph: bool
     for label, value in scan_posture_rows(record, t):
         add(f"- **{label}**: {value}")
     add("")
-    add(f"**{t.t('report.limits.title')}** {t.t('report.limits.body')}")
+    add(f"**{t.t('report.limits.title')}** {limits_text(result.observation, t)}")
     # A partial observation that presents itself as complete is the failure
     # this engine exists to avoid. If a read did not finish, the reader is told
     # which one, rather than being handed a silence that looks like an answer.

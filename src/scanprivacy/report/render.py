@@ -10,6 +10,7 @@ the reproducibility record stay meaningful across translations.
 from __future__ import annotations
 
 import re
+import shlex
 from collections.abc import Iterable
 
 from dataclasses import dataclass, field
@@ -196,6 +197,22 @@ def scan_posture_rows(record: dict[str, Any] | None, t: Translator) -> list[tupl
     )
     rows.append((t.t("record.vantage.label"), vantage_line(record, t)))
     return rows
+
+
+def rerun_steps(record: dict[str, Any], t: Translator) -> list[str]:
+    """The commands that repeat this scan, ready to paste: with the page budget that was used, and an
+    address the shell takes as one word. Line breaks are folded, so a value cannot add a command."""
+    params = {k: " ".join(str(v).split()) for k, v in (record.get("rerun_params") or {}).items()}
+    params["url"] = shlex.quote(params.get("url", ""))
+    pages = (record.get("posture") or {}).get("max_pages")
+    params["options"] = f" --pages {pages}" if isinstance(pages, int) and pages > 1 else ""
+    return t.items(record.get("rerun_key", "record.rerun"), **params)
+
+
+def limits_text(observation: dict[str, Any] | None, t: Translator) -> str:
+    """What the report does not establish, saying how many pages it rests on."""
+    pages = sum(1 for page in (observation or {}).get("pages") or [] if page.get("load_ok"))
+    return f"{t.plural('report.limits.scope', max(1, pages))} {t.t('report.limits.body')}"
 
 
 def render_evidence(evidence: dict[str, Any], t: Translator) -> list[tuple[str, Any]]:
@@ -486,6 +503,30 @@ def observed_name(result: ScanResult) -> str:
     # only what reads as a name: letters, with at most two short runs of digits
     plain = re.fullmatch(r"[A-Za-z][A-Za-z_-]*(?:\d{1,4}[A-Za-z_-]*){0,2}", segment)
     return f"{host}/{segment}" if plain and len(segment) <= 40 else host
+
+
+def planned_pages(observation: dict[str, Any]) -> list[tuple[dict[str, Any], dict[str, Any] | None]]:
+    """Each page the engine planned, with what was observed there, or None if it was not visited.
+
+    A page is planned under the address the link gave and may end elsewhere (a trailing slash is
+    enough), so it is looked up by the address it was requested under. Looking it up by the address
+    it ended on reported pages that were observed as having no status and no requests. Only the entry
+    is planned under its final address. A page that merely ends on a planned address is not that page:
+    the plan may say it was skipped.
+    """
+    pages = observation.get("pages") or []
+    requested: dict[str, dict[str, Any]] = {}
+    # The entry last: it has its own row, and a page visited later may carry the address it was typed
+    # under (the entry redirected, and its Home link leads back).
+    for page in pages[1:] + pages[:1]:
+        requested.setdefault(page.get("url") or page.get("final_url") or "", page)
+    out: list[tuple[dict[str, Any], dict[str, Any] | None]] = []
+    for index, planned in enumerate(observation.get("page_plan") or []):
+        page = requested.get(planned["url"])
+        if index == 0 and pages:
+            page = pages[0]
+        out.append((planned, page))
+    return out
 
 
 def render_scan(result: ScanResult, t: Translator) -> RenderedScan:

@@ -554,6 +554,7 @@
 <div class="blocco">
   <ol>{% for step in rerun %}<li class="mono">{{ step }}</li>{% endfor %}</ol>
 </div>
+<p class="piccolo">{{ t.t('record.rerun_note') }}</p>
 
 <h3>{{ t.t('report.headings.rule_digests') }}</h3>
 <p class="piccolo">{{ t.t('report.legend.rule_digests') }}</p>
@@ -581,7 +582,7 @@
 </table>
 
 <div class="nota">
-  <p><strong>{{ t.t('report.limits.title') }}</strong> {{ t.t('report.limits.body') }}</p>
+  <p><strong>{{ t.t('report.limits.title') }}</strong> {{ limits }}</p>
   {% if probe_failures %}
   <p>{{ t.t('report.limits.partial', probes=probe_failures|join(", ")) }}</p>
   {% endif %}

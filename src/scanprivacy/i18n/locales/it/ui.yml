@@ -335,7 +335,7 @@ report:
       other: >
         al più {n} pagine dello stesso sito, scelte in modo deterministico, un
         caricamento al secondo per host
-    method: caricamento della sola pagina pubblica indicata, con browser headless
+    method: caricamento di sole pagine pubbliche, con browser headless
     interaction: nessuna (nessun click, nessun invio di moduli, nessuna autenticazione)
     consent: >
       nessuna scelta espressa: si osserva ciò che il sito fa a un visitatore che
@@ -352,10 +352,21 @@ report:
       come assente. Ripetere la scansione prima di trarre conclusioni da un
       silenzio in quelle aree.
     title: Limiti dichiarati.
+    scope:
+      one: >
+        L'osservazione riguarda una sola pagina e una sola visita: strumenti
+        presenti altrove non emergono, e due caricamenti consecutivi possono
+        differire.
+      other: >
+        L'osservazione riguarda {n} pagine del sito, una visita ciascuna:
+        strumenti presenti su altre pagine non emergono, e due caricamenti
+        consecutivi possono differire.
+    scope_fleet: >
+      Ogni sito è stato osservato su un numero limitato di pagine, una visita
+      ciascuna: strumenti presenti altrove non emergono, e due caricamenti
+      consecutivi possono differire.
     body: >
-      L'osservazione riguarda una sola pagina e una sola visita: strumenti
-      presenti altrove non emergono, e due caricamenti consecutivi possono
-      differire. Non è stato espresso alcun consenso, quindi non è verificato il
+      Non è stato espresso alcun consenso, quindi non è verificato il
       comportamento successivo all'accettazione. Il riconoscimento degli
       elementi dell'art. 13 è testuale: una formula inconsueta può sfuggire, per
       questo i rilievi documentali hanno confidenza «indiziaria». La mappatura
@@ -519,11 +530,11 @@ record:
     modifiche successive.
   rerun:
     - pip install scanprivacy && scanprivacy install-browser
-    - "scanprivacy scan {url} --json evidenza.json --md report.md --pdf report.pdf"
+    - "scanprivacy --lang it scan {url}{options} --json evidenza.json --md report.md --pdf report.pdf"
     - "scanprivacy verify evidenza.json   # ricalcola tutte le impronte di questa sezione"
-    - >
-      Ogni singolo rilievo riporta inoltre i passi per verificarlo con un
-      browser e curl, senza questo strumento.
+  rerun_note: >
+    Ogni singolo rilievo riporta inoltre i passi per verificarlo con un
+    browser e curl, senza questo strumento.
   parameters:
     user_agent: user agent
     wait_after_domcontentloaded_ms: attesa dopo DOMContentLoaded (ms)
@@ -531,7 +542,7 @@ record:
     scan_budget_s: budget per scansione (s)
     robots_respected: robots.txt rispettato
     max_documents: documenti massimi letti
-    max_requests_recorded: richieste registrate massime
+    max_requests_recorded: numero massimo di richieste registrate, oltre alla prima di ogni altro host
   engine:
     engine: motore
     python: python

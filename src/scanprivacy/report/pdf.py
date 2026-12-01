@@ -22,7 +22,7 @@ from markupsafe import Markup, escape
 
 from ..core.models import ScanResult
 from ..i18n.translator import DEFAULT_LOCALE, Translator
-from .render import scan_posture_rows, render_scan
+from .render import limits_text, planned_pages, render_scan, rerun_steps, scan_posture_rows
 from .weasy import load_weasyprint
 
 TEMPLATES = Path(__file__).resolve().parent / "templates"
@@ -133,17 +133,17 @@ def _page_rows(observation: dict[str, Any], t: Translator) -> list[dict[str, Any
     """One row per page the engine planned to visit, including the ones it did
     not: a page skipped by robots.txt is part of the method, not an omission."""
     rows = []
-    observed = {page.get("final_url") or page.get("url"): page for page in observation.get("pages") or []}
-    for planned in observation.get("page_plan") or []:
-        page = observed.get(planned["url"]) or {}
+    for planned, page in planned_pages(observation):
+        visited = page is not None
+        page = page or {}
         rows.append(
             {
                 "url": planned["url"],
                 "kind": t.t(f"page_kind.{planned.get('kind', 'other')}"),
                 "why": _why(planned, t),
                 "status": page.get("status"),
-                "requests": len(page.get("requests") or []),
-                "cookies": len(page.get("cookies") or []),
+                "requests": len(page.get("requests") or []) if visited else "-",
+                "cookies": len(page.get("cookies") or []) if visited else "-",
                 "observed": bool(page.get("load_ok")),
             }
         )
@@ -195,7 +195,8 @@ def build_context(result: ScanResult, locale: str = DEFAULT_LOCALE) -> dict[str,
         # Resolved here rather than in the template: Jinja was deriving the
         # label from the key, which is an English word in every language.
         "posture_rows": scan_posture_rows(record, t),
-        "rerun": t.items(record.get("rerun_key", "record.rerun"), **(record.get("rerun_params") or {})),
+        "rerun": rerun_steps(record, t),
+        "limits": limits_text(observation, t),
         "requests": requests[:MAX_REQUEST_ROWS],
         "requests_total": len(requests),
         "cookies": _cookie_rows(observation, data.get("graph") or {}, t),
