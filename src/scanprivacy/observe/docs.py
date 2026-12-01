@@ -79,11 +79,14 @@ ART13_ELEMENTS: dict[str, re.Pattern[str]] = {
         r"(?:personal\s+)?(?:information|data)(?:\s+you\s+provide)?\s+(?:to|for|in\s+the\s+following)|"
         r"what\s+(?:personal\s+)?(?:data|information)\s+[^.]{0,60}?\band\s+why\b|"
         r"why\s+we\s+(?:process|collect|use)|"
-        # "for the following purposes", "for one purpose only": a list or a
-        # single purpose being announced. "For informational purposes only" is
-        # a disclaimer and stays outside.
-        r"for\s+(?:one|a\s+single|the\s+following)\s+purposes?\b|"
-        r"per\s+(?:un\s+(?:solo|unico)\s+scopo|i\s+seguenti\s+scopi)|"
+        # "for the following purposes", "for one purpose only": a list or a single purpose being
+        # announced. Only in a sentence that speaks of data and denies nothing: terms of use
+        # ("you may not copy this for the following purposes") say it too.
+        r"(?:^|[.!?]\s)(?:(?!\b(?:not|never|no|non|vietato)\b)[^.!?])*?"
+        r"\b(?:data|information|address|process\w*|dat[io]|informazion[ei]|indirizzo|trattat[oi]|trattiamo)\b"
+        r"(?:(?!\b(?:not|never|no|non|vietato)\b)[^.!?]){0,120}?"
+        r"\b(?:for\s+(?:one|a\s+single|the\s+following)\s+purposes?|"
+        r"per\s+(?:un\s+(?:solo|unico)\s+scopo|i\s+seguenti\s+scopi))\b|"
         r"why\s+(?:it\s+is|they\s+are|(?:personal\s+)?(?:data|information)\s+(?:is|are))\s+"
         r"(?:processed|collected|used)|"
         r"zwecke\s+der\s+verarbeitung",
