@@ -8,6 +8,7 @@ has not yet expressed anything.
 
 from __future__ import annotations
 
+import asyncio
 import re
 import time
 from html.parser import HTMLParser
@@ -156,15 +157,26 @@ def _capped(requests: list[Request], limit: int, recipient: Callable[[Request], 
     return kept
 
 
+_LINK_HEADER_MAX = 8192
+_JUDGE_TIMEOUT_S = 15.0
+
+
 async def _preconnected(page: Page, obs: Observation) -> list[str]:
     """Addresses the page asks the browser to connect to ahead of use. No policy applies to that, and
     the connection alone gives the host the visitor's address."""
-    found = re.findall(r"<([^>]+)>[^,]*preconnect", obs.response_headers.get("link", ""), re.I)
+    header = obs.response_headers.get("link", "")[:_LINK_HEADER_MAX]
+    found = [part[part.find("<") + 1 : part.find(">")] for part in header.split(",") if "preconnect" in part.lower() and "<" in part]
     try:
         found += await page.evaluate("() => [...document.querySelectorAll('link[rel~=\"preconnect\" i]')].map(l => l.href)")
     except Exception as exc:
         obs.probe_failed("preconnect", exc)
-    return [urljoin(obs.final_url, address) for address in found]
+    out = []
+    for address in found:
+        try:
+            out.append(urljoin(obs.final_url, address))
+        except ValueError:  # a template nobody filled in: the browser connects to nothing for it
+            continue
+    return out
 
 
 async def launch_browser(playwright, **kwargs):
@@ -554,6 +566,52 @@ async def observe_in_context(context, url: str, settings: Settings = DEFAULTS) -
         except Exception as exc:
             listener_failures.append(f"requestfailed_listener: {type(exc).__name__}")
 
+    async def _judged(wire: Wire) -> list[Request]:
+        """The contacts, with what the wire says about the requests that had no answer."""
+        # before settling: from there to the end nothing may be awaited, or events could come in between
+        ahead = await _preconnected(page, obs)
+        try:
+            await wire.settle()
+        except Exception as exc:
+            listener_failures.append(f"wire: {type(exc).__name__}")
+        kept: list[Request] = []
+        unfinished: list[Request] = []
+        # A worker of the page, or a frame of another site, may be asking the host that was refused
+        # here, and its requests leave unseen: one still open means that this cannot be told.
+        pending: set[str] = set()
+        for asking in [*unanswered, *sockets, *ahead]:
+            try:
+                pending.add(host_of(asking if isinstance(asking, str) else asking.url))
+            except Exception as exc:  # one odd request must not cost the others
+                listener_failures.append(f"pending: {type(exc).__name__}")
+        for req, at in refusals:
+            try:
+                if wire.refusal_stands(req.url) and host_of(req.url) not in pending:
+                    entry = {"url": req.url, "reason": req.failure}
+                    if entry not in refused and len(refused) < settings.max_subresources:
+                        refused.append(entry)
+                else:
+                    _record(req.url, req.method, req.resource_type, None, None, True, None, *_frame_origin(req), at, kept)
+            except Exception as exc:  # one odd request must not cost the others
+                listener_failures.append(f"refused: {type(exc).__name__}")
+        for req, at in unanswered.items():
+            try:
+                if wire.left(req.url):
+                    _record(req.url, req.method, req.resource_type, None, None, True, None, *_frame_origin(req), at, unfinished)
+            except Exception as exc:
+                listener_failures.append(f"unanswered: {type(exc).__name__}")
+        # Refusals return to the place they happened at, and what was found besides comes last.
+        return sorted([*requests, *kept], key=lambda r: r.t_ms or 0) + unfinished
+
+    def _recipient(r: Request) -> bool:
+        try:
+            if not r.failed or (wire is not None and wire.left(r.url)):
+                return True
+            return not guarded and id(r) in attempts and (wire is None or not wire.never_left(r.url))
+        except Exception as exc:  # an address that cannot be read is not shown to be harmless
+            listener_failures.append(f"recipient: {type(exc).__name__}")
+            return True
+
     page.on("request", lambda req: unanswered.setdefault(req, _elapsed()))
     # sockets are not requests; the page reports those of its frames and workers too
     sockets: list[str] = []
@@ -713,50 +771,22 @@ async def observe_in_context(context, url: str, settings: Settings = DEFAULTS) -
         obs.links = all_links
         ordered = requests
         if wire is not None:
-            # before settling: from there to the end nothing may be awaited, or events could come in between
-            ahead = await _preconnected(page, obs)
             try:
-                await wire.settle()
+                ordered = await asyncio.wait_for(_judged(wire), _JUDGE_TIMEOUT_S)
             except Exception as exc:
-                listener_failures.append(f"wire: {type(exc).__name__}")
-            kept: list[Request] = []
-            unfinished: list[Request] = []
-            # A worker of the page, or a frame of another site, may be asking the host that was refused
-            # here, and its requests leave unseen: one still open means that this cannot be told.
-            pending: set[str] = set()
-            for asking in [*unanswered, *sockets, *ahead]:
-                try:
-                    pending.add(host_of(asking if isinstance(asking, str) else asking.url))
-                except Exception as exc:  # one odd request must not cost the others
-                    listener_failures.append(f"pending: {type(exc).__name__}")
-            for req, at in refusals:
-                try:
-                    if wire.refusal_stands(req.url) and host_of(req.url) not in pending:
-                        entry = {"url": req.url, "reason": req.failure}
-                        if entry not in refused and len(refused) < settings.max_subresources:
-                            refused.append(entry)
-                    else:
-                        _record(req.url, req.method, req.resource_type, None, None, True, None, *_frame_origin(req), at, kept)
-                except Exception as exc:  # one odd request must not cost the others
-                    listener_failures.append(f"refused: {type(exc).__name__}")
-            for req, at in unanswered.items():
-                try:
-                    if wire.left(req.url):
-                        _record(req.url, req.method, req.resource_type, None, None, True, None, *_frame_origin(req), at, unfinished)
-                except Exception as exc:
-                    listener_failures.append(f"unanswered: {type(exc).__name__}")
-            # Refusals return to the place they happened at, and what was found besides comes last.
-            ordered = sorted([*requests, *kept], key=lambda r: r.t_ms or 0) + unfinished
+                # Whatever went wrong here, the requests that were seen are the evidence: what was set
+                # aside goes back among them, and the report is the one without the wire.
+                listener_failures.append(f"judged: {type(exc).__name__}")
+                refused.clear()
+                for req, at in refusals:
+                    try:
+                        _record(req.url, req.method, req.resource_type, None, None, True, None, *_frame_origin(req), at)
+                    except Exception as odd:
+                        listener_failures.append(f"refused: {type(odd).__name__}")
         # copies: an address still on its way must not change evidence that has been read
         obs.requests = [
             replace(r)
-            for r in _capped(
-                ordered,
-                settings.max_subresources,
-                lambda r: not r.failed
-                or (wire is not None and wire.left(r.url))
-                or (not guarded and id(r) in attempts and (wire is None or not wire.never_left(r.url))),
-            )
+            for r in _capped(ordered, settings.max_subresources, _recipient)
         ]
 
     except Exception as e:
