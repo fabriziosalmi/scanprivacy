@@ -52,3 +52,6 @@ uv.lock
 
 # downloaded corpus texts (other people's documents; see tools/art13)
 .cache/
+
+# agent worktrees and local tool state
+.claude/
