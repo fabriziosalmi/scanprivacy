@@ -18,7 +18,7 @@ from urllib.parse import urljoin, urlsplit
 from playwright.async_api import Browser, Page, Response, async_playwright
 
 from ..config import DEFAULTS, UA, Settings
-from .guard import RequestGuard, blocked_requests, egress_of, was_released
+from .guard import RequestGuard, blocked_requests, egress_of, is_guarded
 
 # Link text / href patterns for the documents that carry legal obligations.
 # Italian first (primary market), then EN/DE/FR/ES so the engine generalises.
@@ -139,18 +139,6 @@ class BrowserUnavailable(RuntimeError):
 # failures stay evidence: with a refused answer (CORS, X-Frame-Options, frame-ancestors) or a
 # network error the browser did try, and the other side may well have seen it.
 NEVER_SENT = frozenset({"csp", "mixed-content"})
-
-
-def _capped(requests: list[Request], limit: int) -> list[Request]:
-    """The first `limit` requests, and the first of every host that appears only after them: a page
-    that asks for many files must not push a recipient out of the report. Bounded at twice the limit."""
-    kept = requests[:limit]
-    hosts = {request.host for request in kept}
-    for request in requests[limit:]:
-        if request.host not in hosts and len(kept) < 2 * limit:
-            hosts.add(request.host)
-            kept.append(request)
-    return kept
 
 
 async def launch_browser(playwright, **kwargs):
@@ -404,6 +392,10 @@ async def observe_in_context(context, url: str, settings: Settings = DEFAULTS) -
     # sent: either it is in flight when the visit ends, or it was answered with a redirect whose
     # target the browser refused, and Chromium reports the refusal of the target only.
     unanswered: dict[Any, int] = {}
+    # Behind the guard or the proxy neither reading holds: a request is announced and then held, and
+    # the refusal of a redirect's target is reported against the host that answered. There every
+    # failure stays a contact, which can name a company that received nothing but never hides one.
+    guarded = is_guarded(context)
     t0 = time.monotonic()
 
     # Declared before the recorders that append to it: losing one entry beats
@@ -508,7 +500,7 @@ async def observe_in_context(context, url: str, settings: Settings = DEFAULTS) -
         # and belongs in the evidence. One the browser refused to send does not.
         try:
             unanswered.pop(req, None)
-            if req.failure in NEVER_SENT:
+            if req.failure in NEVER_SENT and not guarded:
                 entry = {"url": req.url, "reason": req.failure}
                 if entry not in refused and len(refused) < settings.max_subresources:
                     refused.append(entry)
@@ -672,13 +664,12 @@ async def observe_in_context(context, url: str, settings: Settings = DEFAULTS) -
             obs.probe_failed("iframes", exc)
 
         obs.links = all_links
-        for req, left_at in list(unanswered.items()):
+        for req, left_at in [] if guarded else list(unanswered.items()):
             try:
-                if was_released(page.context, req.url):
-                    _record(req.url, req.method, req.resource_type, None, None, True, None, *_frame_origin(req), left_at)
+                _record(req.url, req.method, req.resource_type, None, None, True, None, *_frame_origin(req), left_at)
             except Exception as exc:  # one odd request must not cost the others
                 listener_failures.append(f"unanswered: {type(exc).__name__}")
-        obs.requests = _capped(requests, settings.max_subresources)
+        obs.requests = requests[: settings.max_subresources]
 
     except Exception as e:
         obs.error = f"{type(e).__name__}: {e}"

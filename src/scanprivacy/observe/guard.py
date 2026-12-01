@@ -56,11 +56,6 @@ class RequestGuard:
                 self._verdicts[key] = refused
         return self._verdicts[key]
 
-    def released(self, url: str) -> bool:
-        """Judged, and judged public: not the same as "not refused", which a pending one also is."""
-        key = urlsplit(url).netloc
-        return key in self._verdicts and self._verdicts[key] is None
-
     async def allow(self, url: str) -> bool:
         refused = await self._decide(url)
         if refused is None:
@@ -92,18 +87,9 @@ def egress_of(context):
     return getattr(context, "_scanprivacy_egress", None)
 
 
-def was_released(context, url: str) -> bool:
-    """Whether a request the browser announced was let out of this machine.
-
-    Behind the guard or the proxy a request is announced, then held while its host is resolved and
-    judged. One still held when the visit ends has reached nobody. Without either, the browser
-    sends what it announces.
-    """
-    egress = egress_of(context)
-    if egress is not None:
-        return egress.public_peer(url) is not None
-    guard = getattr(context, "_scanprivacy_guard", None)
-    return guard is None or guard.released(url)
+def is_guarded(context) -> bool:
+    """Whether requests are held here, or by the proxy, before they leave."""
+    return egress_of(context) is not None or getattr(context, "_scanprivacy_guard", None) is not None
 
 
 def blocked_requests(context) -> list[dict[str, str]]:
