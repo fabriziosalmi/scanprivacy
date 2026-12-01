@@ -4,6 +4,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 
 ## [Unreleased]
 
+## [0.1.6]
+
 - Reports read correctly again: 0.1.5 shipped headlines such as `Privacy assessment) {domain}` and many sentences punctuated with colons, left by a mechanical removal of long dashes. 151 lines repaired, punctuation only, and a test now rejects a catalogue sentence with an unclosed parenthesis or quote.
 - Reports: addresses inside commands are printed as they are. Since 0.1.4 a command such as `curl -sSI {url}` came out with backslashes (`https:\\/\\/`) inside the code span. Elsewhere an address chosen by the site is now a code span, which is not clickable and reads cleanly in a terminal.
 - A footer link whose text joins the notice with a second subject ("Privacy e trasparenza", "Privacy & Termini") is now followed. It was collected and then left unread, so a site with a notice behind such a link was reported as having none.
