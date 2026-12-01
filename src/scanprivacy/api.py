@@ -461,6 +461,7 @@ async def get_report(scan_id: str, lang: str = Query(DEFAULT_LOCALE)) -> Respons
 @app.get("/v1/scans/{scan_id}/report.pdf", dependencies=[Depends(require_api_key)])
 async def get_report_pdf(scan_id: str, lang: str = Query(DEFAULT_LOCALE)) -> Response:
     from .report.pdf import render_pdf
+    from .report.weasy import PdfUnavailable
 
     lang = _locale(lang)
     result = _done(scan_id)
@@ -471,7 +472,10 @@ async def get_report_pdf(scan_id: str, lang: str = Query(DEFAULT_LOCALE)) -> Res
     # worth confirming rather than reasoning about.
     if path.resolve().parent != SCANS_DIR.resolve():
         raise HTTPException(status_code=400, detail="invalid report path")
-    await asyncio.to_thread(render_pdf, result, path, lang)
+    try:
+        await asyncio.to_thread(render_pdf, result, path, lang)
+    except PdfUnavailable as unavailable:
+        raise HTTPException(status_code=503, detail=str(unavailable)) from unavailable
     raw_domain = str(result.site.get("domain") or scan_id)
     safe_domain = re.sub(r"[^A-Za-z0-9._-]", "_", raw_domain).strip("._-") or scan_id
     return Response(

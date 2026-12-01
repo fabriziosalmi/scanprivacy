@@ -396,6 +396,16 @@ verification:
     - "Load {url} without interacting."
     - "Developer tools → Application → {kind} → the key «{key}» is already written."
     - "Or in the console: `Object.keys(localStorage)` and `Object.keys(sessionStorage)`."
+  service_worker:
+    - "{clean_window}"
+    - "Load {url} without interacting."
+    - "Developer tools → Application → Service workers: a worker is registered for «{key}»."
+    - "Or in the console: `navigator.serviceWorker.getRegistrations()`."
+  cache_storage:
+    - "{clean_window}"
+    - "Load {url} without interacting."
+    - "Developer tools → Application → Cache storage → the cache «{key}» already holds files."
+    - "Or in the console: `caches.keys()`."
   form:
     - "Open {url} and inspect the `<form>` element indicated in the evidence."
     - "Its `action` attribute points to `{action}`."

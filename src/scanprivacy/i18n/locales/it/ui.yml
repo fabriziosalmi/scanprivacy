@@ -400,6 +400,16 @@ verification:
     - "Caricare {url} senza interagire."
     - "Strumenti per sviluppatori → Applicazione → {kind} → la chiave «{key}» è già scritta."
     - "Oppure in console: `Object.keys(localStorage)` e `Object.keys(sessionStorage)`."
+  service_worker:
+    - "{clean_window}"
+    - "Caricare {url} senza interagire."
+    - "Strumenti per sviluppatori → Applicazione → Service worker: risulta registrato un worker per «{key}»."
+    - "Oppure in console: `navigator.serviceWorker.getRegistrations()`."
+  cache_storage:
+    - "{clean_window}"
+    - "Caricare {url} senza interagire."
+    - "Strumenti per sviluppatori → Applicazione → Archiviazione cache → la cache «{key}» contiene già dei file."
+    - "Oppure in console: `caches.keys()`."
   form:
     - "Aprire {url} e ispezionare l'elemento `<form>` indicato nell'evidenza."
     - "L'attributo `action` punta a `{action}`."

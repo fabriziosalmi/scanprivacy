@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import re
 import time
+from html.parser import HTMLParser
 from dataclasses import asdict, dataclass, field
 from typing import Any
 from urllib.parse import urljoin, urlsplit
@@ -76,6 +77,49 @@ AI_MARKERS: dict[str, re.Pattern[str]] = {
     "ai-chat-widget": re.compile(r"chatbot|ai-assistant|openai|anthropic|dialogflow", re.I),
     "ai-generated-badge": re.compile(r"generato\s+con\s+(?:l.?)?(?:ia|ai)|ai[- ]generated|generated\s+by\s+ai", re.I),
 }
+
+
+# A component, not a mention. The rule built on `ai-chat-widget` says the page *contains* a
+# conversational system, so the evidence has to be something the page loads or builds: a script or
+# frame from such a service, an element named as one, a custom element of one. The words in an
+# article, a code sample or a link to a vendor are prose, and matching them made every page that
+# talks about chatbots appear to run one.
+_LOADS_CODE = {"script", "iframe", "embed", "object"}
+_HEADINGS = {"h1", "h2", "h3", "h4", "h5", "h6"}
+# an id or class counts when it *starts* with the name: `tag-openai` on a blog post is a topic
+_COMPONENT_NAME = re.compile(r"(?:chatbot|ai-assistant|dialogflow|df-messenger)", re.I)
+
+
+class _Components(HTMLParser):
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.found = False
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        values = {name: value or "" for name, value in attrs}
+        pattern = AI_MARKERS["ai-chat-widget"]
+        if tag in _LOADS_CODE and pattern.search(values.get("src") or values.get("data") or ""):
+            self.found = True
+        elif "-" in tag and pattern.search(tag):
+            self.found = True
+        elif tag not in _HEADINGS:  # a heading's id is its own text
+            names = [values.get("id", ""), *values.get("class", "").split()]
+            if any(_COMPONENT_NAME.match(n) for n in names):
+                self.found = True
+            elif any(name.startswith("data-") and _COMPONENT_NAME.match(name[5:]) for name in values):
+                self.found = True
+
+
+def ai_markers_of(html: str) -> list[str]:
+    """The AI markers a rendered page carries. Disclosures are read from the whole document; the
+    chat component only from what the page loads or builds."""
+    parser = _Components()
+    parser.feed(html)
+    parser.close()
+    found = [name for name, pattern in AI_MARKERS.items() if name != "ai-chat-widget" and pattern.search(html)]
+    if parser.found:
+        found.append("ai-chat-widget")
+    return sorted(found)
 
 
 class BrowserUnavailable(RuntimeError):
@@ -159,7 +203,7 @@ class CookieSet:
 
 @dataclass(slots=True)
 class StorageEntry:
-    kind: str  # localStorage | sessionStorage | indexedDB
+    kind: str  # localStorage | sessionStorage | indexedDB | serviceWorker | cacheStorage
     key: str
     size: int
 
@@ -264,6 +308,15 @@ _IDB_JS = """async () => {
     return dbs.map(d => d.name).filter(Boolean);
   } catch (e) { return []; }
 }"""
+
+# Storage on the visitor's device that is neither a cookie nor web storage: a service worker and the
+# caches it fills are written on a first visit like the rest, and were not listed. The probes let an
+# exception through on purpose: an empty list and an unreadable one must not look the same.
+_CACHES_JS = """async () => self.caches ? await caches.keys() : []"""
+
+_WORKERS_JS = """async () => navigator.serviceWorker
+  ? (await navigator.serviceWorker.getRegistrations()).map(r => new URL(r.scope).pathname)
+  : []"""
 
 _FORMS_JS = """() => {
   return Array.from(document.querySelectorAll('form')).slice(0, 20).map(f => ({
@@ -500,6 +553,15 @@ async def observe_in_context(context, url: str, settings: Settings = DEFAULTS) -
                 obs.storage.append(StorageEntry(kind="indexedDB", key=str(name), size=0))
         except Exception as exc:
             obs.probe_failed("indexed_db", exc)
+        for probe, script, kind in (
+            ("service_workers", _WORKERS_JS, "serviceWorker"),
+            ("cache_storage", _CACHES_JS, "cacheStorage"),
+        ):
+            try:
+                for name in await page.evaluate(script):
+                    obs.storage.append(StorageEntry(kind=kind, key=str(name), size=0))
+            except Exception as exc:
+                obs.probe_failed(probe, exc)
 
         try:
             obs.tcf_api_present = bool(
@@ -515,7 +577,7 @@ async def observe_in_context(context, url: str, settings: Settings = DEFAULTS) -
         obs.html = html
         obs.html_len = len(html)
         obs.cmp_detected = sorted(n for n, pat in CMP_MARKERS.items() if pat.search(html))
-        obs.ai_markers = sorted(n for n, pat in AI_MARKERS.items() if pat.search(html))
+        obs.ai_markers = ai_markers_of(html)
 
         # legally relevant links, deduplicated by (kind, resolved href), and
         # the full link set used to choose which other pages to observe

@@ -8,7 +8,7 @@ scanprivacy install-browser       # the package brings the driver, not the brows
 scanprivacy scan https://example.org --pages 5 --pdf report.pdf --json evidence.json
 ```
 
-PDF output needs the Pango/Cairo system libraries (Debian/Ubuntu: `libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz0b libfribidi0 libcairo2`; macOS: `brew install pango`).
+PDF output needs the Pango system libraries (Debian/Ubuntu: `libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz0b libfribidi0 libcairo2`; macOS: `brew install pango`). On macOS scanprivacy looks for them in Homebrew's directory itself, so no environment variable is needed. If they cannot be loaded, a run that asks for `--pdf` stops before scanning anything.
 
 ## Repeating a scan
 
@@ -40,7 +40,7 @@ Four rules decide what is reported:
 
 ## Exit codes
 
-`0` success. `1` the command ran but its answer is a failure (a gate, a mismatch, a `batch` in which some targets did not produce a result). `2` bad usage or refused configuration (for example `serve` without a key on a non-loopback bind). `3` the Chromium build is not installed (`scanprivacy install-browser`). `4` the scan did not finish within its time budget and was stopped.
+`0` success. `1` the command ran but its answer is a failure (a gate, a mismatch, a `batch` in which some targets did not produce a result). `2` bad usage or refused configuration (for example `serve` without a key on a non-loopback bind). `3` something the run needs is missing: the Chromium build (`scanprivacy install-browser`) or, with `--pdf`, the PDF libraries. `4` the scan did not finish within its time budget and was stopped.
 
 ## In CI
 

@@ -4,6 +4,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 
 ## [Unreleased]
 
+- Observation: a service worker registration and the caches of the Cache API are storage on the visitor's device and are now listed, with their own verification steps. They were missed.
+- AI component: `PM-AI-01` now requires something the page loads or builds (a script or frame from such a service, an element or custom element named as one). Words in an article, a code sample or a link are no longer taken for a chatbot.
+- PDF: on macOS the libraries installed by Homebrew are found without setting any variable (a Python downloaded by `uv` does not search there). When they cannot be loaded, a run that asks for `--pdf` now stops before scanning, with an instruction and exit code 3, instead of failing after the scan with a traceback and exit code 1, the same code as a site that is not conformant.
+
 ## [0.1.4]
 
 - Security: reports no longer let the scanned site write into them. Names a site chooses (cookie and storage key names, hosts, URLs, titles of documents, the domain of an unknown vendor) reach the Markdown report, the SARIF help text and the PDF through finding identifiers, parameters and evidence. A key such as ``_ga`  [text](https://example/)  ` `` closed a code span and put a clickable link in the Markdown report, and the PDF's "quick wins" sentence passed identifiers through as HTML. Such values are now escaped where they meet the report text (Markdown, SARIF help, fleet summary, diagram labels) and in the PDF, and links in the PDF are written only for `http` and `https` addresses. The JSON still holds what was observed, byte for byte. Checked with 42 payload and field combinations against the renderer GitHub uses: 38 of 84 renders let a payload act as structure before, none after. No file disclosure was possible: the PDF already refused any resource outside its templates.

@@ -53,12 +53,12 @@ def steps_for(rule_id: str, ctx: Context, subject: Subject) -> tuple[Verificatio
         )
 
     elif subject.kind is SubjectKind.STORAGE:
-        steps.append(
-            VerificationStep(
-                "verification.storage",
-                {"url": url, "kind": evidence.get("kind"), "key": evidence.get("key")},
-            )
+        kind = evidence.get("kind")
+        # web storage, IndexedDB, a service worker and the Cache API are looked up differently
+        template = {"serviceWorker": "verification.service_worker", "cacheStorage": "verification.cache_storage"}.get(
+            kind, "verification.storage"
         )
+        steps.append(VerificationStep(template, {"url": url, "kind": kind, "key": evidence.get("key")}))
 
     elif subject.kind is SubjectKind.FORM:
         steps.append(

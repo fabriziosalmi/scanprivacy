@@ -23,6 +23,7 @@ from markupsafe import Markup, escape
 from ..core.models import ScanResult
 from ..i18n.translator import DEFAULT_LOCALE, Translator
 from .render import scan_posture_rows, render_scan
+from .weasy import load_weasyprint
 
 TEMPLATES = Path(__file__).resolve().parent / "templates"
 
@@ -256,7 +257,7 @@ def discovery_text(raw: str, t) -> str:
 
 def local_only_fetcher():
     """A WeasyPrint URL fetcher that applies `check_resource` to every request."""
-    from weasyprint.urls import URLFetcher  # lazy: pulls in cairo/pango
+    URLFetcher = load_weasyprint().urls.URLFetcher  # lazy: pulls in cairo/pango
 
     class LocalOnlyFetcher(URLFetcher):
         def fetch(self, url, headers=None):
@@ -267,7 +268,7 @@ def local_only_fetcher():
 
 
 def render_pdf(result: ScanResult, out: Path, locale: str = DEFAULT_LOCALE) -> Path:
-    from weasyprint import HTML  # lazy: pulls in cairo/pango
+    HTML = load_weasyprint().HTML  # lazy: pulls in cairo/pango
 
     out = Path(out)
     out.parent.mkdir(parents=True, exist_ok=True)
