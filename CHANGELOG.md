@@ -4,6 +4,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 
 ## [Unreleased]
 
+- `PM-DIS-01` no longer fires for a host the privacy notice names by its address. A service the catalogue does not know could never be "declared", so a notice reading "an instance run by the publisher at umami.example.net" was reported as not naming it. A denial ("we do not use ...") still does not count.
+
 ## [0.1.6]
 
 - Reports read correctly again: 0.1.5 shipped headlines such as `Privacy assessment) {domain}` and many sentences punctuated with colons, left by a mechanical removal of long dashes. 151 lines repaired, punctuation only, and a test now rejects a catalogue sentence with an unclosed parenthesis or quote.

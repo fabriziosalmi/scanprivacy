@@ -353,6 +353,20 @@ def _declared_vendors(text: str, vendors: list[Vendor]) -> tuple[list[str], list
     return sorted(set(declared)), sorted(set(negated))
 
 
+def names_domain(text: str, domain: str) -> bool:
+    """Whether a document names `domain`, or a host under it, other than to deny it.
+
+    The catalogue recognises vendors by name. A host it does not know has no name but its address,
+    and a notice that writes that address has said who receives the data: reporting it as
+    undeclared accused sites of omitting exactly what they had written.
+    """
+    if not domain:
+        return False
+    low = text.lower()
+    pattern = rf"(?<![\w-])(?:[a-z0-9-]+\.)*{re.escape(domain.lower())}(?![\w-]|\.\w)"
+    return any(not _is_negated(low, match) for match in re.finditer(pattern, low))
+
+
 async def fetch_document(
     browser: Browser,
     url: str,
