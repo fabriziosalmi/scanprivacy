@@ -457,10 +457,15 @@ def test_a_host_the_page_is_refused_and_something_else_is_still_asking_stays_a_c
     assert not obs.refused_requests
 
 
+@pytest.mark.parametrize("seen", [True, False], ids=["seen on this session", "in a process of its own"])
 @pytest.mark.parametrize("by", ["blob worker", "worker file", "frame of another site"])
-def test_a_host_reached_by_a_socket_of_the_visit_stays_a_contact(by):
+def test_a_host_reached_by_a_socket_of_the_visit_stays_a_contact(by, seen, monkeypatch):
     """A live chat that keeps its socket in a worker: the policy lists the socket and forgets the
     pixel that the same host is asked for."""
+    if not seen:
+        from scanprivacy.observe.wire import Wire
+
+        monkeypatch.setattr(Wire, "_on_socket", lambda self, event: None)
 
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *args):
