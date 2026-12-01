@@ -21,6 +21,7 @@
   --rule:    light-dark(#d8dde4, #262d38);
   --control: light-dark(#7a8594, #6c7888);
   --accent:  light-dark(#0b57a4, #7db4ee);
+  --pivot:   light-dark(#d1481a, #ff8a55);
 
   --sev-critical: light-dark(#a4191f, #ff8a8f);
   --sev-high:     light-dark(#b4440e, #f5a26b);
@@ -48,14 +49,14 @@
 @supports not (color: light-dark(#000000, #ffffff)) {
   :root {
     --paper: #ffffff; --wash: #f5f6f8; --ink: #0f141a; --text: #1d2430; --muted: #566171;
-    --rule: #d8dde4; --control: #7a8594; --accent: #0b57a4;
+    --rule: #d8dde4; --control: #7a8594; --accent: #0b57a4; --pivot: #d1481a;
     --sev-critical: #a4191f; --sev-high: #b4440e; --sev-medium: #8a6100; --sev-low: #1b6a9c; --sev-info: #566171;
     --grade-a: #1a7f4b; --grade-b: #3f7d1f; --grade-c: #8a6100; --grade-d: #b4440e; --grade-f: #a4191f;
   }
   @media (prefers-color-scheme: dark) {
     :root {
       --paper: #0c0f14; --wash: #131820; --ink: #eef1f5; --text: #cdd4de; --muted: #94a0b0;
-      --rule: #262d38; --control: #6c7888; --accent: #7db4ee;
+      --rule: #262d38; --control: #6c7888; --accent: #7db4ee; --pivot: #ff8a55;
       --sev-critical: #ff8a8f; --sev-high: #f5a26b; --sev-medium: #e3b94d; --sev-low: #7fbbe6; --sev-info: #94a0b0;
       --grade-a: #5fd39a; --grade-b: #9ad36a; --grade-c: #e3b94d; --grade-d: #f5a26b; --grade-f: #ff8a8f;
     }
@@ -205,6 +206,12 @@ pre code { font-size: 0.875rem; background: none; border: 0; padding: 0; }
 /* ---------- landing: hero ---------- */
 .hero { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.5rem; padding-block: clamp(1.25rem, -0.5rem + 7vw, 5rem) clamp(2rem, 1.5rem + 3vw, 4rem); }
 .hero h1 { max-width: 18ch; margin-bottom: 1rem; }
+/* The one word the claim turns on. A serif the system already has: nothing is downloaded. */
+.hero h1 .pivot {
+  font-family: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  font-style: italic; font-weight: 600; font-size: 1.08em; letter-spacing: -0.01em; white-space: nowrap;
+  text-decoration: underline; text-decoration-color: var(--pivot); text-decoration-thickness: 0.08em; text-underline-offset: 0.14em;
+}
 .hero .lede { margin: 0; }
 .hero .actions { margin-top: 1.25rem; }
 .hero .eyebrow { margin-bottom: 0.65rem; }
