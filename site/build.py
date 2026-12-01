@@ -90,7 +90,6 @@ STRINGS: dict[str, dict] = {
             "F": "At least one critical point.",
             "INCONCLUSIVE": "The page could not be observed, so there is no grade.",
         },
-        "counts_label": "Findings by severity",
         "read_report": "Read the report",
         "evidence": "Evidence",
         "report_read": "Read the example report",
@@ -168,7 +167,6 @@ STRINGS: dict[str, dict] = {
             "F": "C'è almeno un punto critico.",
             "INCONCLUSIVE": "Non è stato possibile osservare la pagina, quindi non c'è voto.",
         },
-        "counts_label": "Rilievi per gravità",
         "read_report": "Leggi il rapporto",
         "evidence": "Prove",
         "report_read": "Leggi il rapporto di esempio",
@@ -540,7 +538,7 @@ def _specimen(summary: dict, lang: str) -> str:
         f'<div><p class="specimen-site">{html.escape(summary["site"])}</p>'
         f'<p class="specimen-when">{s["observed"].format(date=html.escape(_date(summary["date"], lang)))}</p></div></div>'
         + (f'<p class="specimen-meaning">{meaning}</p>' if meaning else "")
-        + f'<dl class="counts" aria-label="{s["counts_label"]}">{counts}</dl>'
+        + f'<dl class="counts">{counts}</dl>'
         + (f'<ol role="list">{top}</ol>' if top else "")
         + f'<p class="specimen-links"><a href="/{slug}">{s["read_report"]}</a><a href="/{slug}{pdf}">PDF</a>'
         f'<a href="/example/evidence.json">{s["evidence"]}</a></p></aside>'
