@@ -26,6 +26,13 @@ def _result(url: str, final: str | None = None, domain: str = "example.com"):
         ("https://example.com", "example.com"),
         ("https://owner.github.io/project/", "owner.github.io/project"),
         ("https://example.com/it/", "example.com/it"),
+        ("https://admin:S3cr3tPw@staging.example.com/", "staging.example.com"),
+        ("https://tok_live_123@example.com/app", "example.com/app"),
+        ("https://example.com/reset/9f8e7d6c5b4a", "example.com/reset"),
+        ("https://example.com/app;jsessionid=ABC123SECRET", "example.com/app"),
+        ("https://www.com/", "www.com"),
+        ("http://www.example.com:80/", "example.com"),
+        ("https://example.com:8443/", "example.com:8443"),
     ],
 )
 def test_the_name_is_the_host_that_was_observed(url, name):

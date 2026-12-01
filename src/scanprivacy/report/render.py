@@ -450,19 +450,31 @@ def _stability(result: ScanResult, t: Translator, titles: dict[str, str]) -> dic
 
 
 def observed_name(result: ScanResult) -> str:
-    """What the report is about, as its title says it: the host that was observed, with the path
-    when the scan started below the root, and without a leading `www.`.
+    """What the report is about, as its title says it: the host that was observed, with the first
+    path segment when the scan started below the root, and without a leading `www.`.
 
     The registrable domain is used to classify first and third parties, and was used here too, so a
     scan of `chat.example.com` was headed "example.com": a claim about a whole domain from a look at
     one host. Falls back to the registrable domain for stored results that lack a usable address.
+
+    A title travels further than the report body, so nothing that can carry a secret goes in it: no
+    user name or password, no `;parameters`, no deeper path, which is where reset tokens live.
     """
     parts = urlsplit(result.final_url or result.url or "")
-    host = (parts.netloc or "").lower().removeprefix("www.")
+    try:
+        host, port = (parts.hostname or ""), parts.port
+    except ValueError:  # a port that is not a number
+        host, port = (parts.hostname or ""), None
     if not host:
         return (result.site or {}).get("domain") or result.url
-    path = parts.path.strip("/")
-    return f"{host}/{path}" if path else host
+    if "." in host.removeprefix("www."):
+        host = host.removeprefix("www.")
+    if ":" in host:
+        host = f"[{host}]"
+    if port and port != {"http": 80, "https": 443}.get(parts.scheme):
+        host = f"{host}:{port}"
+    segment = parts.path.strip("/").split("/")[0].split(";")[0]
+    return f"{host}/{segment}" if 0 < len(segment) <= 40 else host
 
 
 def render_scan(result: ScanResult, t: Translator) -> RenderedScan:
