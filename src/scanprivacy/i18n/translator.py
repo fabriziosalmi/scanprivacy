@@ -14,6 +14,7 @@ Design rules, in order of importance:
 
 from __future__ import annotations
 
+import re
 import string
 from dataclasses import dataclass, field
 from enum import StrEnum
@@ -22,6 +23,8 @@ from pathlib import Path
 from typing import Any, Callable, Iterable
 
 import yaml
+
+from .escaping import md_in_code
 
 LOCALES_DIR = Path(__file__).resolve().parent / "locales"
 DEFAULT_LOCALE = "en"
@@ -46,14 +49,25 @@ def _clean(value: str) -> str:
     return value.rstrip("\n").replace("\n", " ")
 
 
+_CODE_SPAN = re.compile(r"(`[^`]+`)")
+
+
 def _format(template: str, params: dict[str, Any], escape: Callable[[Any], Any] | None = None) -> str:
     template = _clean(template)
     if not params or "{" not in template:
         return template
-    if escape is not None:
-        params = {name: escape(value) for name, value in params.items()}
     try:
-        return string.Formatter().vformat(template, (), _SafeDict(params))
+        if escape is None:
+            return string.Formatter().vformat(template, (), _SafeDict(params))
+        # A value means different things inside and outside a code span of the catalogue text:
+        # a command keeps its characters, prose has them escaped.
+        outside = {name: escape(value) for name, value in params.items()}
+        inside = {name: md_in_code(value) for name, value in params.items()}
+        pieces = _CODE_SPAN.split(template)  # prose, span, prose, span, ..., prose
+        return "".join(
+            string.Formatter().vformat(piece, (), _SafeDict(inside if index % 2 else outside))
+            for index, piece in enumerate(pieces)
+        )
     except (ValueError, IndexError):
         return template
 

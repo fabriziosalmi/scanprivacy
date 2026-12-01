@@ -104,7 +104,8 @@ def _to_html(md: str) -> str:
 
 def _unescaped_pipes(line: str) -> int:
     line = re.sub(r"\\.", "", line)  # an escaped character is not structure
-    return len(re.findall(r"\|", re.sub(r"(`+)[^`]*?\1", "", line)))
+    # a span closes on a run of exactly as many backticks as opened it (CommonMark)
+    return len(re.findall(r"\|", re.sub(r"(?<!`)(`+)(?!`).*?(?<!`)\1(?!`)", "", line)))
 
 
 def _table_widths(md: str) -> set[tuple[int, ...]]:
@@ -185,7 +186,8 @@ def test_the_escape_helper_leaves_plain_names_readable_and_trusted_text_alone():
     catalogue = Trusted("**bold** `code`")
     assert md_escape(catalogue) == catalogue, "our own text keeps its Markdown"
     assert "\n" not in md_escape("a\nb") and md_escape("a\nb") == "a b"
-    assert ":\\/\\/" in md_escape("https://evil.example"), "a bare URL is not turned into a link"
+    assert md_escape("https://evil.example/a_b") == "`https://evil.example/a_b`", "an address is code: no link, no backslashes"
+    assert "://" not in md_escape("https://evil.example/a|b"), "with a pipe it is escaped like the rest"
 
 
 def test_the_json_keeps_what_was_observed_byte_for_byte():
@@ -216,3 +218,24 @@ def test_the_fleet_summary_keeps_every_site_chosen_name_as_text(payload):
     assert not LIVE_LINK.search(html) and "<b>HTMLMARK" not in html and "<script" not in html
     assert not any(line.lstrip().startswith(("# HEADMARK", "FENCEMARK", "- LISTMARK")) for line in md.splitlines())
     assert len(_table_widths(md)) <= len(_table_widths(render_fleet(FleetSummary(targets=1, scanned=1, grades={"F": 1}), "en"))) + 4
+
+
+def test_a_command_in_a_report_keeps_its_characters_and_cannot_be_closed_by_a_value():
+    """`curl -sSI {url}` was printed as `curl -sSI http:\\/\\/...`: inside a code span a backslash is
+    just a backslash."""
+    from scanprivacy.i18n.translator import Translator
+
+    t = Translator.for_locale("en", param_escape=md_escape)
+    url = "https://x.example/a_b?utm_source=1"
+    step = t.items("verification.headers", url=url)[0]
+    assert f"`curl -sSI {url}`" in step and "\\" not in step
+    hostile = t.items("verification.headers", url="https://x.example/` [x](https://evil.example/LINK) `")[0]
+    assert not LIVE_LINK.search(_to_html(hostile))
+    assert hostile.count("`") == 2, "the value cannot close the span it is in"
+
+
+def test_no_command_of_a_rendered_report_carries_a_backslash():
+    md = render(_result(), "en")
+    for span in re.findall(r"`(curl [^`]*)`", md):
+        assert "\\" not in span, span
+    assert re.findall(r"`curl [^`]*`", md), "the check looked at something"
