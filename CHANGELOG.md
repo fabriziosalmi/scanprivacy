@@ -4,6 +4,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 
 ## [Unreleased]
 
+- A privacy notice that states a tool is used is no longer read as denying it. Denying one name of the tool ("we set no `_ga` cookie. We use Google Analytics") made the whole tool count as denied, so a compliant notice could be reported as contradicting the site. The quoted passage is now the one that declares.
 - Privacy notice: "for the following purposes" and "for one purpose only" (and the Italian forms) are now read as a statement of purposes. They were reported as missing. On the labelled corpus, recall for purposes goes from 0.90 to 0.95 with no new false positive.
 - CI runs the suite on Python 3.14 as well, and the package declares it: it is what Homebrew installs.
 - A report rebuilt from a stored result reads like the live one. The API after a restart, and anything reading a saved JSON, printed internal codes such as `non_eea` and `tracking`, in finding headlines too.
