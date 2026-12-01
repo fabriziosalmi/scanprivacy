@@ -25,7 +25,8 @@ site_build = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(site_build)
 
 # Pages a first-time visitor can land on.
-ENTRY_PAGES = ("/", "/it/", "/example/", "/it/esempio/", "/docs/", "/docs/rules.html", "/404.html")
+ENTRY_PAGES = ("/", "/it/", "/example/", "/it/esempio/", "/developers/", "/it/sviluppatori/", "/docs/",
+               "/docs/rules.html", "/404.html")
 
 
 class _Quiet(SimpleHTTPRequestHandler):
@@ -37,13 +38,15 @@ def _example(directory: Path) -> Path:
     directory.mkdir()
     title = "A finding with a rather long title, as the real ones have: Cloudflare CDN / WAF (Cloudflare, Inc.)"
     headings = {"report.md": "Privacy assessment: example.org", "report.it.md": "Verifica privacy: example.org"}
+    findings = "".join(f"### {title}\n\ntext\n\n" for _ in range(3))
     for name, heading in headings.items():
-        (directory / name).write_text(f"# {heading}\n\n## Findings\n\n### {title}\n\ntext\n", encoding="utf-8")
+        (directory / name).write_text(f"# {heading}\n\n## Findings\n\n{findings}", encoding="utf-8")
     (directory / "report.pdf").write_bytes(b"%PDF-1.4")
     (directory / "report.it.pdf").write_bytes(b"%PDF-1.4")
     (directory / "evidence.json").write_text(
         '{"started_at": "2026-11-04T20:00:00+00:00", "site": {"domain": "example.org"}, "verdict": {"grade": "B", '
-        '"counts": {"low": 1}}, "findings": [{"id": "PM-SEC-03", "severity": "low"}]}',
+        '"counts": {"low": 1, "info": 2}}, "findings": [{"id": "PM-SEC-03", "severity": "low"}, '
+        '{"id": "PM-TRF-02:a", "severity": "info"}, {"id": "PM-STO-02:b", "severity": "info"}]}',
         encoding="utf-8",
     )
     return directory
@@ -158,7 +161,9 @@ def test_the_back_button_leaves_the_site_instead_of_bouncing(visit, site):
     assert _path(page, site) == "/docs/"
 
 
-@pytest.mark.parametrize("deep", ["/example/", "/docs/", "/docs/rules.html", "/?lang=en", "/?lang=en#consulting"])
+@pytest.mark.parametrize(
+    "deep", ["/example/", "/developers/", "/docs/", "/docs/rules.html", "/?lang=en", "/?lang=en#consulting"]
+)
 def test_an_italian_browser_keeps_a_link_that_asks_for_something_else(visit, site, deep):
     page = visit("it-IT")
     page.goto(site + deep)
@@ -221,8 +226,10 @@ def test_the_theme_follows_the_system(visit, site, javascript):
 
 
 @pytest.mark.parametrize("width", [320, 360, 390, 768, 1024, 1280])
-@pytest.mark.parametrize("entry", ["/?lang=en", "/it/", "/example/", "/it/esempio/", "/docs/rules.html"])
-def test_no_page_scrolls_sideways_and_the_header_does_not_collide(visit, site, entry, width):
+@pytest.mark.parametrize(
+    "entry", ["/?lang=en", "/it/", "/example/", "/it/esempio/", "/developers/", "/it/sviluppatori/", "/docs/rules.html"]
+)
+def test_no_page_scrolls_sideways_and_the_header_is_one_row(visit, site, entry, width):
     page = visit(viewport={"width": width, "height": 800})
     page.goto(site + entry)
     assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
@@ -232,6 +239,9 @@ def test_no_page_scrolls_sideways_and_the_header_does_not_collide(visit, site, e
              return [s, r.left, r.top, r.right, r.bottom];
            })"""
     )
+    assert page.locator(".site-header").bounding_box()["height"] <= 60
+    middles = [(top + bottom) / 2 for _, _, top, _, bottom in boxes]
+    assert max(middles) - min(middles) <= 3, boxes
     for i, (a, al, at, ar, ab) in enumerate(boxes):
         assert al >= 0 and ar <= width, a
         for b, bl, bt, br, bb in boxes[i + 1 :]:
@@ -256,3 +266,83 @@ def test_the_questions_open_from_the_keyboard(visit, site):
     summary.focus()
     page.keyboard.press("Enter")
     assert page.locator(".faq details").first.get_attribute("open") is not None
+
+
+# ------------------------------------------------------------------ the first screen
+
+HOMES = ["/?lang=en", "/it/"]
+
+
+def _lines(page, selector: str) -> int:
+    return page.locator(selector).evaluate(
+        "e => Math.round(e.getBoundingClientRect().height / parseFloat(getComputedStyle(e).lineHeight))"
+    )
+
+
+@pytest.mark.parametrize(("width", "most"), [(360, 6), (390, 6), (1024, 3), (1280, 3)])
+@pytest.mark.parametrize("entry", HOMES)
+def test_the_opening_paragraph_is_read_in_seconds(visit, site, entry, width, most):
+    page = visit(viewport={"width": width, "height": 800})
+    page.goto(site + entry)
+    page.evaluate("document.fonts.ready")
+    assert _lines(page, ".hero .lede") <= most
+
+
+@pytest.mark.parametrize(("width", "height"), [(360, 640), (390, 664)])
+@pytest.mark.parametrize("entry", HOMES)
+def test_the_grade_of_the_real_report_is_on_the_first_screen_of_a_phone(visit, site, entry, width, height):
+    """The sizes are those of small phones with the browser's own bars taken out."""
+    page = visit(viewport={"width": width, "height": height})
+    page.goto(site + entry)
+    page.evaluate("document.fonts.ready")
+    grade = page.locator(".specimen .grade").bounding_box()
+    assert grade["y"] + grade["height"] <= height
+    button = page.locator(".hero .actions a.button").first.bounding_box()
+    assert button["y"] + button["height"] <= grade["y"], "the call to action comes before the card"
+
+
+# ------------------------------------------------------------------ the menu
+
+
+@pytest.mark.parametrize("javascript", [True, False], ids=["js", "no-js"])
+def test_on_a_phone_the_sections_open_from_one_button(visit, site, javascript):
+    page = visit(javascript=javascript, viewport={"width": 390, "height": 700})
+    page.goto(site + "/it/")
+    link = page.locator('#site-menu a[href="/it/sviluppatori/"]')
+    button = page.get_by_role("button", name="Menu")
+    assert not link.is_visible()
+    button.focus()
+    page.keyboard.press("Enter")
+    assert link.is_visible()
+    page.keyboard.press("Escape")
+    assert not link.is_visible()
+    button.click()
+    link.click()
+    assert _path(page, site) == "/it/sviluppatori/"
+
+
+def test_following_a_section_closes_the_menu(visit, site):
+    page = visit(viewport={"width": 390, "height": 700})
+    page.goto(site + "/it/")
+    page.click(".menu-button")
+    page.click('#site-menu a[href="#consulting"]')
+    page.wait_for_url(site + "/it/#consulting")
+    assert not page.locator("#site-menu").is_visible()
+    top = page.locator("#consulting").bounding_box()["y"]
+    assert 0 <= top <= 90, "the section lands under the header, not behind it"
+
+
+@pytest.mark.parametrize("javascript", [True, False], ids=["js", "no-js"])
+def test_on_a_wide_screen_the_sections_are_in_the_header(visit, site, javascript):
+    page = visit(javascript=javascript, viewport={"width": 1280, "height": 800})
+    page.goto(site + "/it/")
+    assert page.locator("#site-menu a").count() == 5
+    assert all(a.is_visible() for a in page.locator("#site-menu a").all())
+    assert not page.locator(".menu-button").is_visible()
+
+
+def test_the_language_link_is_two_letters_on_a_phone_and_keeps_its_name(visit, site):
+    page = visit(viewport={"width": 360, "height": 700})
+    page.goto(site + "/it/")
+    assert page.get_by_role("link", name="English", exact=True).count() == 1
+    assert page.locator(".lang-code").is_visible() and page.locator(".lang-code").inner_text() == "EN"

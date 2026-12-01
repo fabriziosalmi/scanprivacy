@@ -1,0 +1,144 @@
+<div class="frame dev-page">
+  <header class="page-head">
+    <p class="eyebrow">Per chi sviluppa e per i tecnici</p>
+    <h1 id="top">Usalo da te</h1>
+    <p class="lede">scanprivacy funziona da riga di comando, nell'integrazione continua o come servizio HTTP. La documentazione tecnica è in inglese.</p>
+  </header>
+
+    <div class="stack dev">
+      <div>
+<pre data-copy><code>pipx install scanprivacy
+scanprivacy install-browser
+scanprivacy --lang it scan https://example.org --pdf rapporto.pdf --json evidence.json</code></pre>
+        <p class="actions">
+          <a class="button button-quiet" href="/docs/quickstart.html" hreflang="en">Guida rapida (in inglese)</a>
+          <a href="/docs/" hreflang="en">Tutta la documentazione (in inglese)</a>
+          <a href="https://github.com/fabriziosalmi/scanprivacy">Codice sorgente su GitHub</a>
+        </p>
+      </div>
+
+      <div class="dev-grid">
+        <div>
+          <h2>Nell'integrazione continua</h2>
+<pre data-copy><code>- uses: fabriziosalmi/scanprivacy@v1
+  with:
+    url: https://www.example.org
+    fail-on: critical</code></pre>
+        </div>
+        <div>
+          <h2>Come servizio</h2>
+<pre data-copy><code>docker build -t scanprivacy .
+docker run --rm \
+  -e SCANPRIVACY_API_KEY="$(python -c 'import secrets;print(secrets.token_urlsafe(32))')" \
+  -e SCANPRIVACY_CONTACT=you@example.org \
+  -p 127.0.0.1:8099:8099 -v scanprivacy-data:/data scanprivacy</code></pre>
+          <p>Senza una chiave API accetta connessioni solo dalla macchina su cui gira, perché ogni richiesta che fa raggiunge terzi a nome tuo. Prima di esporlo leggi la guida <a href="/docs/deploy.html" hreflang="en">Deployment (in inglese)</a>.</p>
+        </div>
+      </div>
+
+      <div>
+        <h2>Come osserva</h2>
+        <ol class="pipeline" aria-label="Le quattro fasi di una scansione">
+          <li class="pipe-step">
+            <span class="pipe-num">01</span>
+            <strong>Indirizzo</strong>
+            <span>Un URL pubblico qualsiasi. Sul sito non si installa nulla.</span>
+          </li>
+          <li class="pipe-step">
+            <span class="pipe-num">02</span>
+            <strong>Osservazione</strong>
+            <span>Una visita con un browser pulito: richieste, cookie, memoria locale, intestazioni, TLS e documenti legali.</span>
+          </li>
+          <li class="pipe-step">
+            <span class="pipe-num">03</span>
+            <strong>Verifica</strong>
+            <span>Applica le regole GDPR, ePrivacy e AI Act, confrontando i fatti con ciò che l'informativa dichiara.</span>
+          </li>
+          <li class="pipe-step">
+            <span class="pipe-num">04</span>
+            <strong>Rapporto</strong>
+            <span>Voto da A a F, prudente per scelta, con prove verificabili, passi per riprodurle e correzioni.</span>
+          </li>
+        </ol>
+      </div>
+
+      <dl class="facts">
+        <div>
+          <dt>Una visita, nessuna scelta</dt>
+          <dd>La pagina viene caricata una volta, da un visitatore che non ha né accettato né rifiutato. Si riporta ciò che si carica prima di quella scelta. La verifica del rifiuto, facoltativa, è l'unica modalità che tocca il banner del consenso e produce un documento a parte.</dd>
+        </div>
+        <div>
+          <dt>Prima le prove</dt>
+          <dd>Ogni rilievo elenca le richieste, i cookie o le intestazioni che lo hanno prodotto, con i passi per controllarlo da sé con un browser e curl. Una lettura non riuscita è dichiarata come limite nel rapporto, mai presentata come assenza.</dd>
+        </div>
+        <div>
+          <dt>Rispettoso dei siti</dt>
+          <dd>Rispetta robots.txt, carica al massimo una pagina al secondo per ciascun host, non richiede mai indirizzi che modificano qualcosa e indica nello User-Agent chi lo gestisce e un contatto.</dd>
+        </div>
+        <div>
+          <dt>Riproducibile</dt>
+          <dd>Il risultato JSON porta le impronte dell'osservazione e delle regole applicate. <code>scanprivacy verify</code> le ricalcola, e due risultati si confrontano rilievo per rilievo con <code>scanprivacy diff</code>.</dd>
+        </div>
+      </dl>
+
+      <div>
+        <h2>Che cosa produce</h2>
+        <div class="table-wrap" role="region" aria-label="Risultati prodotti, tabella scorrevole" tabindex="0">
+          <table>
+            <thead><tr><th scope="col">Risultato</th><th scope="col">Comando</th><th scope="col">A che cosa serve</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">Rapporto, PDF e Markdown</th><td><code>scan --pdf --md</code></td><td>In inglese e in italiano, con i passi di correzione per ogni rilievo.</td></tr>
+              <tr><th scope="row">Prove, JSON</th><td><code>scan --json</code>, <code>verify</code>, <code>diff</code></td><td>L'osservazione e le impronte che la rendono verificabile.</td></tr>
+              <tr><th scope="row">SARIF</th><td><code>sarif</code>, la GitHub Action</td><td>I rilievi nel code scanning.</td></tr>
+              <tr><th scope="row">Badge, SVG</th><td><code>badge</code></td><td>Il voto attuale in un README.</td></tr>
+              <tr><th scope="row">Attestazione firmata</th><td><code>attest</code>, <code>verify-attestation</code></td><td>Dimostrare che un rapporto è quello pubblicato (cosign).</td></tr>
+              <tr><th scope="row">API HTTP</th><td><code>serve</code></td><td>Le scansioni come servizio, protette da una chiave API.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div>
+        <h2>Prove che si possono controllare</h2>
+        <p>Un rapporto è un'affermazione su un sito in un dato momento. Il file JSON che lo accompagna contiene ciò che è stato osservato, e le sue impronte permettono a chiunque di confermare che il rapporto descrive quelle prove e che sono state applicate le stesse regole.</p>
+        <ol class="chain" aria-label="Catena di verifica, dall'osservazione al registro di trasparenza">
+          <li class="chain-node">
+            <strong>Osservazione</strong>
+            <code>evidence.json</code>
+          </li>
+          <li class="chain-node">
+            <strong>Impronte SHA-256</strong>
+            <span>prove, regole, conoscenze</span>
+          </li>
+          <li class="chain-node">
+            <strong>Dichiarazione in-toto</strong>
+            <span>lega PDF, SARIF, JSON</span>
+          </li>
+          <li class="chain-node">
+            <strong>Cosign + Rekor</strong>
+            <span>registro pubblico di trasparenza</span>
+          </li>
+        </ol>
+<pre data-copy><code>$ scanprivacy verify evidence.json
+evidence intact    : yes
+findings intact    : yes
+  declared         : 923abf4d7fb19067…
+  recomputed       : 923abf4d7fb19067…
+ruleset unchanged  : yes
+knowledge unchanged: yes</code></pre>
+      </div>
+
+      <div>
+        <h2>Limiti noti</h2>
+        <ul class="plain-list">
+          <li>Di norma osserva una volta sola, da un solo punto. Una visita è una fotografia: due caricamenti della stessa pagina possono differire, perciò <code>--repeat N</code> misura la stabilità tra più caricamenti e <code>diff</code> mostra le variazioni invece di nasconderle.</li>
+          <li>La passata normale non esprime alcun consenso, quindi non viene verificato che cosa fa il sito dopo l'accettazione. La verifica del rifiuto copre solo il rifiuto, per le piattaforme di consenso che conosce.</li>
+          <li>Non si osserva ciò che la pagina fa solo quando il visitatore agisce: microfono, fotocamera, posizione, appunti e richieste fatte dopo un clic.</li>
+          <li>Una scansione copre un solo sito. Gli altri host collegati dalla pagina di ingresso sono elencati nel piano delle pagine e non vengono visitati.</li>
+          <li>I controlli basati sul testo, come gli elementi dell'art. 13 in un'informativa, possono non riconoscere formulazioni insolite: per questo quei rilievi hanno una confidenza più bassa.</li>
+          <li>Non è un parere legale né una certificazione.</li>
+        </ul>
+        <p><a href="https://github.com/fabriziosalmi/scanprivacy/blob/main/README.md#known-limits-v01" hreflang="en">Elenco completo dei limiti noti (in inglese)</a></p>
+      </div>
+    </div>
+</div>

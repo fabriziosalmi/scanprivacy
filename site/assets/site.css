@@ -63,7 +63,7 @@
 }
 
 *, *::before, *::after { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; scroll-padding-top: 1.5rem; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; scroll-padding-top: 4.5rem; }
 body {
   margin: 0;
   background: var(--paper);
@@ -84,38 +84,67 @@ a:hover { text-decoration-thickness: 0.14em; }
 /* ---------- page frame ---------- */
 .frame { width: min(100% - 2 * var(--gutter), var(--wide)); margin-inline: auto; }
 
-.site-header { border-bottom: 1px solid var(--rule); background: var(--paper); }
-/* Phones: name and call to action on the first line; sections and the language below. */
-.site-header .frame { display: flex; flex-wrap: wrap; align-items: center; column-gap: 1rem; row-gap: 0.4rem; padding-block: 0.75rem; }
-/* The empty full-width item ends the first line. */
-.site-header .frame::after { content: ""; order: 2; flex-basis: 100%; }
+/* One compact row at every width, and it stays: name, sections, language, call to action. */
+.site-header { position: sticky; top: 0; z-index: 20; border-bottom: 1px solid var(--rule); background: var(--paper); }
+.site-header .frame { display: flex; align-items: center; gap: 0.5rem; min-height: 3.5rem; }
 .wordmark {
-  order: 1; margin-right: auto; display: inline-flex; align-items: center; gap: 0.55rem; min-height: 2.25rem;
-  font-weight: 700; font-size: 1.0625rem; letter-spacing: -0.015em; color: var(--ink); text-decoration: none;
+  margin-right: auto; display: inline-flex; align-items: center; gap: 0.45rem; min-height: 2.5rem; white-space: nowrap;
+  font-weight: 700; font-size: 1rem; letter-spacing: -0.015em; color: var(--ink); text-decoration: none;
 }
-.wordmark svg { width: 1.4rem; height: 1.4rem; flex: none; }
+.wordmark svg { width: 1.3rem; height: 1.3rem; flex: none; }
 .wordmark rect { fill: var(--ink); }
 .wordmark path { fill: none; stroke: var(--paper); stroke-width: 2.5; stroke-linecap: round; }
-.lang-switch { order: 4; align-self: flex-start; display: inline-flex; align-items: center; min-height: 1.75rem; font-size: 0.875rem; font-weight: 500; }
+
+/* The sections sit in a native popover where there is no room for them: no script involved. */
+.menu-button {
+  display: inline-grid; place-items: center; width: 2.25rem; height: 2.25rem; padding: 0; cursor: pointer;
+  background: transparent; color: var(--ink); border: 1px solid var(--control); border-radius: var(--radius);
+}
+.menu-button svg { width: 1.15rem; height: 1.15rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.site-menu {
+  position: fixed; inset: auto; top: 3.5rem; right: var(--gutter); margin: 0; width: max-content; min-width: 13rem;
+  max-width: calc(100vw - 2 * var(--gutter)); max-height: calc(100vh - 5rem); overflow: auto; list-style: none; padding: 0.35rem;
+  border: 1px solid var(--control); border-radius: 10px; background: var(--paper); color: var(--text);
+  box-shadow: 0 18px 40px -24px rgb(15 20 26 / 0.45);
+}
+.site-menu a { display: flex; align-items: center; min-height: 2.75rem; padding: 0 0.75rem; border-radius: 4px; color: var(--text); text-decoration: none; }
+.site-menu a:hover { background: var(--wash); color: var(--ink); }
+.site-menu a[aria-current="page"] { color: var(--ink); font-weight: 600; text-decoration: underline; }
+
+.lang-switch { display: inline-flex; align-items: center; justify-content: center; min-height: 2.25rem; min-width: 1.5rem; font-size: 0.875rem; font-weight: 600; }
+.lang-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .header-cta {
-  order: 1; display: inline-flex; align-items: center; min-height: 2.25rem; padding: 0.25rem 0.8rem;
-  border-radius: var(--radius); font-size: 0.875rem; font-weight: 600; text-decoration: none; white-space: nowrap;
+  display: inline-flex; align-items: center; justify-content: center; min-height: 2.25rem; padding: 0.15rem 0.6rem;
+  border-radius: var(--radius); font-size: 0.8125rem; font-weight: 600; line-height: 1.15; text-align: center; text-decoration: none;
   background: var(--ink); color: var(--paper); border: 1px solid var(--ink);
 }
 .header-cta:hover { background: transparent; color: var(--ink); }
-.site-nav { order: 3; flex: 1 1 0; min-width: 0; display: flex; flex-wrap: wrap; gap: 0 1.15rem; font-size: 0.875rem; }
-.site-nav a { display: inline-flex; align-items: center; min-height: 1.75rem; color: var(--text); text-decoration: none; border-bottom: 1px solid transparent; }
-.site-nav a:hover { border-bottom-color: var(--control); }
-.site-nav a[aria-current="page"] { color: var(--ink); border-bottom-color: var(--ink); font-weight: 500; }
+/* The narrowest phones: the name stays, its mark goes. */
+@media (max-width: 23.4rem) { .wordmark svg { display: none; } }
+@media (min-width: 30rem) {
+  .site-header .frame { gap: 1rem; }
+  .lang-name { position: static; width: auto; height: auto; clip-path: none; }
+  .lang-code { display: none; }
+  .header-cta { font-size: 0.875rem; padding: 0.25rem 0.8rem; white-space: nowrap; }
+}
 @media (min-width: 62rem) {
-  .site-header { position: sticky; top: 0; z-index: 20; }
-  /* One line, in the order of the document. */
-  .site-header .frame { flex-wrap: nowrap; column-gap: 1.5rem; }
-  .site-header .frame::after { display: none; }
-  .wordmark, .site-nav, .lang-switch, .header-cta { order: 0; }
-  .lang-switch { align-self: center; padding-left: 1.5rem; border-left: 1px solid var(--rule); }
-  .site-nav { justify-content: flex-end; gap: 0 1.5rem; font-size: 0.9375rem; }
-  html { scroll-padding-top: 5rem; }
+  .site-header .frame { gap: 1.25rem; }
+  .menu-button { display: none; }
+  .site-menu {
+    position: static; display: flex; width: auto; min-width: 0; max-width: none; max-height: none; overflow: visible; gap: 0 1.25rem;
+    padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; font-size: 0.9375rem;
+  }
+  .site-menu a { min-height: 2rem; padding: 0; border-radius: 0; white-space: nowrap; border-bottom: 1px solid transparent; }
+  .site-menu a:hover { background: transparent; border-bottom-color: var(--control); }
+  .site-menu a[aria-current="page"] { text-decoration: none; border-bottom-color: var(--ink); }
+  .lang-switch { padding-left: 1.25rem; border-left: 1px solid var(--rule); }
+}
+/* A browser without popovers shows the sections as a plain list instead of a button that does nothing. */
+@supports not selector(:popover-open) {
+  .site-header { position: static; }
+  .site-header .frame { flex-wrap: wrap; }
+  .menu-button { display: none; }
+  .site-menu { position: static; display: flex; flex-wrap: wrap; gap: 0 1rem; width: auto; padding: 0; border: 0; box-shadow: none; }
 }
 
 .site-footer { border-top: 1px solid var(--rule); padding-block: 2.25rem 3rem; color: var(--muted); font-size: 0.875rem; }
@@ -128,7 +157,7 @@ a:hover { text-decoration-thickness: 0.14em; }
 
 /* ---------- typography ---------- */
 h1, h2, h3, h4 { color: var(--ink); line-height: 1.2; letter-spacing: -0.015em; font-weight: 650; margin: 0; }
-h1 { font-size: clamp(2.125rem, 1.35rem + 3.4vw, 3.5rem); line-height: 1.1; letter-spacing: -0.03em; font-weight: 700; text-wrap: balance; }
+h1 { font-size: clamp(1.875rem, 1rem + 4.1vw, 3.5rem); line-height: 1.1; letter-spacing: -0.03em; font-weight: 700; text-wrap: balance; }
 h2 { font-size: clamp(1.5rem, 1.15rem + 1.5vw, 2.25rem); letter-spacing: -0.022em; text-wrap: balance; }
 h3 { font-size: 1.0625rem; line-height: 1.35; letter-spacing: -0.008em; text-wrap: balance; }
 p, li, dd { text-wrap: pretty; }
@@ -174,33 +203,51 @@ pre code { font-size: 0.875rem; background: none; border: 0; padding: 0; }
 @media (max-width: 30rem) { .actions .button, .contact-actions .button { width: 100%; } }
 
 /* ---------- landing: hero ---------- */
-.hero { padding-block: clamp(2.5rem, 1.5rem + 5vw, 5.5rem) clamp(2rem, 1.5rem + 3vw, 4rem); display: grid; grid-template-columns: minmax(0, 1fr); gap: clamp(2.5rem, 1rem + 4vw, 4.5rem); align-items: center; }
-.hero h1 { max-width: 18ch; margin-bottom: 1.5rem; }
-.hero .actions { margin-top: 2rem; }
-.hero-note { margin: 1.25rem 0 0; font-size: 0.875rem; color: var(--muted); max-width: 34rem; }
-@media (min-width: 62rem) { .hero.has-specimen { grid-template-columns: minmax(0, 1fr) 23rem; } }
+.hero { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.5rem; padding-block: clamp(1.25rem, -0.5rem + 7vw, 5rem) clamp(2rem, 1.5rem + 3vw, 4rem); }
+.hero h1 { max-width: 18ch; margin-bottom: 1rem; }
+.hero .lede { margin: 0; }
+.hero .actions { margin-top: 1.25rem; }
+.hero .eyebrow { margin-bottom: 0.65rem; }
+.hero-note { margin: 0; font-size: 0.875rem; color: var(--muted); max-width: 34rem; }
+@media (max-width: 30rem) {
+  .hero .lede { font-size: 1rem; }
+  /* The card right below links to the report: one button is enough here. */
+  .hero.has-specimen .actions .button-quiet { display: none; }
+}
+@media (min-width: 62rem) {
+  /* Words on the left, the report on the right; in the document the card comes before the note. */
+  .hero { padding-top: 3rem; }
+  .hero.has-specimen { grid-template-columns: minmax(0, 1fr) 23rem; grid-template-rows: auto 1fr; column-gap: 3rem; row-gap: 1.25rem; }
+  .hero.has-specimen .hero-text { grid-area: 1 / 1; padding-top: 1.5rem; }
+  .hero.has-specimen .hero-note { grid-area: 2 / 1; align-self: start; }
+  .hero.has-specimen .specimen { grid-area: 1 / 2 / span 2 / auto; align-self: start; }
+}
+@media (min-width: 75rem) { .hero.has-specimen { grid-template-columns: minmax(0, 1fr) 24rem; column-gap: 4rem; } }
 
-.specimen { border: 1px solid var(--control); border-radius: 10px; padding: 1.35rem 1.35rem 1.2rem; background: var(--paper); box-shadow: 0 18px 40px -28px rgb(15 20 26 / 0.45); }
-.specimen-label { margin: 0 0 1.1rem; font-size: 0.8125rem; line-height: 1.45; font-weight: 500; color: var(--muted); }
-.specimen-head { display: flex; align-items: center; gap: 1rem; margin-bottom: 0.85rem; }
+.specimen { border: 1px solid var(--control); border-radius: 10px; padding: 1rem 1rem 0.9rem; background: var(--paper); box-shadow: 0 18px 40px -28px rgb(15 20 26 / 0.45); }
+.specimen-label { margin: 0 0 0.75rem; font-size: 0.75rem; line-height: 1.4; font-weight: 500; color: var(--muted); }
+.specimen-head { display: flex; align-items: center; gap: 0.85rem; margin-bottom: 0.6rem; }
 .grade {
-  flex: none; display: grid; place-items: center; width: 3.75rem; height: 3.75rem; border: 2px solid currentColor; border-radius: var(--radius);
-  font-size: 2.125rem; font-weight: 700; line-height: 1; letter-spacing: -0.02em;
+  flex: none; display: grid; place-items: center; width: 3.25rem; height: 3.25rem; border: 2px solid currentColor; border-radius: var(--radius);
+  font-size: 1.875rem; font-weight: 700; line-height: 1; letter-spacing: -0.02em;
 }
 .grade-A { color: var(--grade-a); } .grade-B { color: var(--grade-b); } .grade-C { color: var(--grade-c); }
 .grade-D { color: var(--grade-d); } .grade-F { color: var(--grade-f); } .grade-INCONCLUSIVE { color: var(--muted); font-size: 1.25rem; }
 .specimen-site { margin: 0; font-weight: 600; color: var(--ink); line-height: 1.3; }
 .specimen-when { margin: 0; font-size: 0.8125rem; color: var(--muted); }
-.specimen-meaning { margin: 0 0 0.9rem; color: var(--ink); font-weight: 500; line-height: 1.45; }
-.counts { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); margin: 0 0 1rem; padding: 0; border-block: 1px solid var(--rule); }
-.counts div { padding: 0.55rem 0; text-align: center; }
+.specimen-meaning { margin: 0 0 0.6rem; color: var(--ink); font-weight: 500; line-height: 1.45; }
+.counts { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); margin: 0 0 0.85rem; padding: 0; border-block: 1px solid var(--rule); }
+.counts div { padding: 0.35rem 0; text-align: center; }
 .counts dt { font-size: 0.6875rem; color: var(--muted); margin: 0; }
-.counts dd { margin: 0; font-size: 1.125rem; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
-.specimen ol { list-style: none; margin: 0 0 1.1rem; padding: 0; display: grid; gap: 0.65rem; font-size: 0.875rem; line-height: 1.4; }
-.specimen li { display: grid; grid-template-columns: 4.25rem minmax(0, 1fr); gap: 0.6rem; align-items: baseline; }
+.counts dd { margin: 0; font-size: 1rem; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
+.specimen ol { list-style: none; margin: 0 0 0.85rem; padding: 0; display: grid; gap: 0.75rem; }
+.specimen li { display: grid; grid-template-columns: 3.9rem minmax(0, 1fr); gap: 0.6rem; align-items: start; }
 .specimen li .sev { justify-self: start; }
+.finding-plain { margin: 0; font-size: 0.875rem; line-height: 1.45; color: var(--ink); }
+.finding-title { margin: 0.15rem 0 0; font-size: 0.75rem; line-height: 1.4; color: var(--muted); overflow-wrap: anywhere; }
 .specimen-links { margin: 0; font-size: 0.875rem; display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; }
 .specimen-links a { display: inline-block; min-height: 1.5rem; }
+@media (min-width: 30rem) { .specimen { padding: 1.35rem 1.35rem 1.2rem; } .grade { width: 3.75rem; height: 3.75rem; font-size: 2.125rem; } }
 
 .sev { display: inline-block; font-size: 0.75rem; font-weight: 600; line-height: 1.5; padding: 0 0.45rem; border: 1px solid currentColor; border-radius: 4px; white-space: nowrap; }
 .sev-critical { color: var(--sev-critical); } .sev-high { color: var(--sev-high); } .sev-medium { color: var(--sev-medium); }
@@ -286,9 +333,18 @@ pre code { font-size: 0.875rem; background: none; border: 0; padding: 0; }
 .faq summary:hover { color: var(--accent); }
 .faq p { margin: 0 0 1.15rem; max-width: var(--measure); }
 
-/* ---------- landing: developers ---------- */
+/* The landing page only points to the developer page. */
+.pointer { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 1.25rem 2rem; }
+.pointer p { margin-bottom: 0; }
+.pointer .section-intro { margin-top: 0.75rem; }
+.pointer .button { max-width: 100%; }
+
+/* ---------- developer page ---------- */
+.dev-page { padding-block: clamp(1.75rem, 1rem + 3vw, 4rem) var(--band); }
+.page-head { max-width: 46rem; margin-bottom: clamp(1.75rem, 1.25rem + 2vw, 2.75rem); }
+.page-head h1 { margin-bottom: 1rem; }
 .stack > * + * { margin-top: 2.75rem; }
-.stack h3 { margin-bottom: 0.9rem; }
+.stack h2 { margin-bottom: 0.9rem; font-size: 1.25rem; letter-spacing: -0.012em; }
 .stack pre { margin: 0; }
 .dev .actions { margin-top: 1.25rem; }
 .dev ul + p a { display: inline-block; min-height: 1.5rem; }

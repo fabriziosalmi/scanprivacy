@@ -82,7 +82,7 @@ def _example(tmp_path: Path, grade: str = "B", italian: bool = True) -> Path:
     (example / "report.pdf").write_bytes(b"%PDF-1.4")
     if italian:
         (example / "report.it.md").write_text(
-            "# Verifica privacy di un sito\n\nPagina: https:\\/\\/example.org/\n\n"
+            "# Verifica privacy di un sito\n\nPagina: `https://example.org/`\n\n"
             "## Rilievi\n\n### Nessuna Content-Security-Policy\n\ntesto\n",
             encoding="utf-8",
         )
@@ -286,6 +286,7 @@ def test_every_page_links_the_shared_privacy_notice(built):
 SITE_URL = "https://scanprivacy.org/"
 # language -> (landing page, example page)
 PAGES = {"en": ("index.html", "example/index.html"), "it": ("it/index.html", "it/esempio/index.html")}
+DEVELOPERS = {"en": "developers/index.html", "it": "it/sviluppatori/index.html"}
 
 
 def _url(rel: str) -> str:
@@ -296,21 +297,22 @@ def _alternates(page: _Page) -> dict[str, str]:
     return {a["hreflang"]: a["href"] for a in page.links if a.get("rel") == "alternate"}
 
 
-def test_each_language_has_its_landing_and_example_page_with_its_own_address(built):
+def test_each_language_has_its_pages_with_their_own_addresses(built):
     for lang, rels in PAGES.items():
-        for rel in rels:
+        for rel in (*rels, DEVELOPERS[lang]):
             page = _parse(built / rel)
             assert page.lang == lang, rel
             canonical = [a["href"] for a in page.links if a.get("rel") == "canonical"]
             assert canonical == [_url(rel)], rel
 
 
-@pytest.mark.parametrize("which", [0, 1], ids=["landing", "example"])
+@pytest.mark.parametrize("which", [0, 1, 2], ids=["landing", "example", "developers"])
 def test_hreflang_is_complete_reciprocal_and_defaults_to_english(built, which):
-    expected = {lang: _url(rels[which]) for lang, rels in PAGES.items()}
+    pages = {lang: (*rels, DEVELOPERS[lang])[which] for lang, rels in PAGES.items()}
+    expected = {lang: _url(rel) for lang, rel in pages.items()}
     expected["x-default"] = expected["en"]
-    for rels in PAGES.values():
-        assert _alternates(_parse(built / rels[which])) == expected, rels[which]
+    for rel in pages.values():
+        assert _alternates(_parse(built / rel)) == expected, rel
 
 
 def test_a_page_with_no_translation_declares_no_alternate(built):
@@ -343,13 +345,14 @@ def test_a_shared_link_is_previewed_in_the_language_of_the_page(built):
         assert struct.unpack(">II", png[16:24]) == (1200, 630) and len(png) < 200_000, image
 
 
-def test_the_two_landing_pages_have_the_same_structure():
+@pytest.mark.parametrize("name", ["index", "developers"])
+def test_the_two_languages_of_a_page_have_the_same_structure(name):
     """A section or a link added to one language and not the other fails here."""
-    english = _parse(ROOT / "site" / "index.html")
-    italian = _parse(ROOT / "site" / "index.it.html")
+    english = _parse(ROOT / "site" / f"{name}.html")
+    italian = _parse(ROOT / "site" / f"{name}.it.html")
     assert english.shape == italian.shape
-    sections = {"learn", "why", "findings", "report", "consulting", "faq", "developers"}
-    assert sections <= english.ids
+    if name == "index":
+        assert {"learn", "why", "findings", "report", "consulting", "faq", "developers"} <= english.ids
 
 
 def test_every_fragment_link_has_its_target(built):
@@ -368,6 +371,8 @@ def test_the_languages_link_to_each_other_without_a_script(built):
         "it/index.html": "/?lang=en",
         "example/index.html": "/it/esempio/",
         "it/esempio/index.html": "/example/",
+        "developers/index.html": "/it/sviluppatori/",
+        "it/sviluppatori/index.html": "/developers/",
         "docs/index.html": "/it/",
         "404.html": "/it/",
     }
@@ -393,7 +398,6 @@ def test_the_italian_example_is_offered_to_italian_visitors(built):
     assert "Nessuna Content-Security-Policy" in text
     report = (built / "it" / "esempio" / "index.html").read_text(encoding="utf-8")
     assert "Verifica privacy di un sito" in report
-    assert "https://example.org/" in report and "https:\\/" not in report, "Markdown escaping is on show"
     assert (built / "it" / "esempio" / "rapporto.pdf").read_bytes() == b"%PDF-1.4 it"
 
 
@@ -513,3 +517,110 @@ def test_one_observation_is_written_in_both_languages(tmp_path):
     assert written == {"evidence.json", "report.md", "report.it.md", "report.pdf", "report.it.pdf"}
     english, italian = ((tmp_path / name).read_text(encoding="utf-8") for name in ("report.md", "report.it.md"))
     assert english != italian
+
+
+# ------------------------------------------------------------------ developer pages
+
+
+def _text_of(html_text: str) -> str:
+    return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", html_text))
+
+
+@pytest.mark.parametrize("lang", ["en", "it"])
+def test_the_developer_material_is_on_its_own_page_and_none_of_it_is_lost(built, lang):
+    landing = (built / PAGES[lang][0]).read_text(encoding="utf-8")
+    developers = (built / DEVELOPERS[lang]).read_text(encoding="utf-8")
+    assert "<pre" not in landing and "<table" not in landing, "developer material is back on the landing page"
+    assert f'href="/{DEVELOPERS[lang].removesuffix("index.html")}"' in landing.split('id="developers"')[1]
+    assert developers.count("<pre data-copy>") == 4
+    for command in ("pipx install scanprivacy", "scanprivacy install-browser", "uses: fabriziosalmi/scanprivacy@v1",
+                    "docker build -t scanprivacy .", "$ scanprivacy verify evidence.json", "--repeat N",
+                    "/docs/quickstart.html", "/docs/deploy.html", "#known-limits-v01"):
+        assert command in developers, command
+    assert developers.count('class="pipe-step"') == 4 and developers.count('class="chain-node"') == 4
+    assert developers.count('<th scope="row">') == 6
+    assert developers.split('class="facts"')[1].split("</dl>")[0].count("<dt>") == 4
+    assert developers.split('class="plain-list"')[1].split("</ul>")[0].count("<li>") == 6
+
+
+def test_the_menu_button_opens_the_list_it_names_on_every_page(built):
+    for path in _html_files(built):
+        text = path.read_text(encoding="utf-8")
+        assert 'popovertarget="site-menu"' in text and '<ul id="site-menu" class="site-menu" popover="auto"' in text, path
+        lang = _parse(path).lang
+        menu = text.split('id="site-menu"')[1].split("</ul>")[0]
+        assert f'href="/{DEVELOPERS[lang].removesuffix("index.html")}"' in menu and 'href="/docs/"' in menu, path
+
+
+# ------------------------------------------------------------------ plain words
+
+
+def _rules() -> dict[str, str]:
+    """Rule id -> its file, for every rule the engine can emit."""
+    found = {}
+    for file in (ROOT / "src" / "scanprivacy" / "rules").glob("PM-*.yml"):
+        found[file.stem] = file.read_text(encoding="utf-8")
+    assert len(found) >= 31
+    return found
+
+
+def _is_refusal(source: str) -> bool:
+    return bool(re.search(r"^pass:\s*refusal", source, re.M))
+
+
+def test_every_rule_of_the_scan_has_a_plain_line_in_both_languages():
+    """The card shows the passive scan, so every one of its rules must read in plain words.
+    The refusal pass writes a separate document that never reaches the card: it uses the fallback."""
+    expected = {rule for rule, source in _rules().items() if not _is_refusal(source)}
+    assert set(site_build.PLAIN) - {"_fallback"} == expected
+    for key, lines in site_build.PLAIN.items():
+        assert set(lines) == {"en", "it"} and all(len(line) > 20 for line in lines.values()), key
+        assert lines["en"] != lines["it"], key
+    assert len({line["en"] for line in site_build.PLAIN.values()}) == len(site_build.PLAIN)
+
+
+def _card(tmp_path: Path, findings: list[dict], lang: str) -> str:
+    """The report card built from an example holding `findings`, titled by their rule ids."""
+    example = _example(tmp_path)
+    data = json.loads((example / "evidence.json").read_text(encoding="utf-8"))
+    data["findings"] = findings
+    (example / "evidence.json").write_text(json.dumps(data), encoding="utf-8")
+    headings = "".join(f"### Title of {f['id']}\n\ntext\n\n" for f in findings)
+    for name in ("report.md", "report.it.md"):
+        (example / name).write_text(f"# t\n\n{headings}", encoding="utf-8")
+    out = tmp_path / "card"
+    site_build.build(out, example)
+    return (out / PAGES[lang][0]).read_text(encoding="utf-8").split('<aside class="specimen"')[1].split("</aside>")[0]
+
+
+def _finding(rule: str, subject: str = "") -> dict:
+    return {"id": f"{rule}{subject and ':' + subject}", "rule_id": rule, "severity": "low"}
+
+
+@pytest.mark.parametrize("rule", sorted(_rules()) + ["PM-NEW-99"])
+def test_each_rule_that_can_appear_reads_as_its_own_line_or_the_fallback(tmp_path, rule):
+    import html as html_module
+
+    card = _card(tmp_path, [_finding(rule, "x")], "it")
+    known = rule in _rules() and not _is_refusal(_rules()[rule])
+    line = site_build.PLAIN[rule if known else "_fallback"]["it"]
+    assert html_module.escape(line) in card
+    assert f"Title of {rule}:x" in card, "the technical title stays under the plain line"
+
+
+@pytest.mark.parametrize("lang", ["en", "it"])
+def test_the_line_follows_the_rule_and_repeated_kinds_are_counted_once(tmp_path, lang):
+    import html as html_module
+
+    findings = [_finding("PM-TRF-02", "a"), _finding("PM-TRF-02", "b"), _finding("PM-CNS-01"),
+                _finding("PM-DOC-01"), _finding("PM-SEC-01")]
+    card = _card(tmp_path, findings, lang)
+    shown = [m for m in re.findall(r'<p class="finding-plain">(.*?)</p>', card)]
+    assert shown == [html_module.escape(site_build.PLAIN[r][lang]) for r in ("PM-TRF-02", "PM-CNS-01", "PM-DOC-01")]
+    assert site_build.STRINGS[lang]["same_kind"].format(n=2) in card
+    # the title under each line is the one of that finding, not of the one next in the report
+    assert re.findall(r"Title of ([\w:-]+)", card) == ["PM-TRF-02:a", "PM-CNS-01", "PM-DOC-01"]
+
+
+def test_a_title_with_a_code_span_is_shown_without_its_marks():
+    assert site_build._unescape_md("Page `https://example.org/` has \\_x") == "Page https://example.org/ has _x"

@@ -15,6 +15,13 @@
     });
   }
 
+  // The menu works without this file. With it, following a link to a section of the same page also
+  // closes the menu, which would otherwise stay open over what was asked for.
+  const menu = document.getElementById("site-menu");
+  menu?.addEventListener("click", (event) => {
+    if (event.target.closest("a") && menu.matches("[popover]:popover-open")) menu.hidePopover();
+  });
+
   // A code block wider than its column scrolls: it must be reachable by keyboard to be scrolled.
   for (const pre of document.querySelectorAll("pre")) {
     if (pre.scrollWidth > pre.clientWidth) pre.tabIndex = 0;

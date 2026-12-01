@@ -3,7 +3,8 @@
     python site/build.py OUT_DIR [--example EXAMPLE_DIR]
 
 The landing page exists in English (`/`, from `site/index.html`) and in Italian
-(`/it/`, from `site/index.it.html`). `docs/*.md` become `OUT_DIR/docs/*.html`
+(`/it/`, from `site/index.it.html`); the developer pages likewise (`/developers/`
+and `/it/sviluppatori/`).`docs/*.md` become `OUT_DIR/docs/*.html`
 and stay in English; `site/assets/` and the report fonts are copied to
 `OUT_DIR/assets/`. When an example directory is given and holds a report, it is
 published under `OUT_DIR/example/` (and `OUT_DIR/it/esempio/` when the directory
@@ -64,9 +65,19 @@ STRINGS: dict[str, dict] = {
         "og_alt": "scanprivacy: what your website does before a visitor says yes.",
         "skip": "Skip to content",
         "nav_label": "Primary",
-        "nav": [("#learn", "What you learn"), ("#report", "The report"), ("#consulting", "Consulting"),
-                ("#developers", "Developers")],
+        "nav": [("#learn", "What you learn"), ("#report", "The report"), ("#consulting", "Consulting")],
+        "developers": "Developers",
         "docs": "Docs",
+        "menu": "Menu",
+        "code": "EN",
+        "same_kind": "{n} findings of this kind",
+        "dev_body": "developers.html",
+        "dev_slug": "developers/",
+        "dev_title": "Run scanprivacy yourself",
+        "dev_description": (
+            "Install scanprivacy, run it in continuous integration or as a service, and read how it observes "
+            "and what it cannot see."
+        ),
         "cta": "Ask for a check",
         "made_by": "Made by Fabrizio Salmi",
         "rules_summary": "{total} rules ({passive} passive, {refusal} in the refusal pass)",
@@ -141,9 +152,19 @@ STRINGS: dict[str, dict] = {
         "og_alt": "scanprivacy: cosa fa il tuo sito prima che il visitatore dica di sì.",
         "skip": "Vai al contenuto",
         "nav_label": "Principale",
-        "nav": [("#learn", "Cosa scopri"), ("#report", "Il rapporto"), ("#consulting", "Consulenza"),
-                ("#developers", "Sviluppatori")],
+        "nav": [("#learn", "Cosa scopri"), ("#report", "Il rapporto"), ("#consulting", "Consulenza")],
+        "developers": "Sviluppatori",
         "docs": "Guide (EN)",
+        "menu": "Menu",
+        "code": "IT",
+        "same_kind": "{n} rilievi di questo tipo",
+        "dev_body": "developers.it.html",
+        "dev_slug": "it/sviluppatori/",
+        "dev_title": "Usa scanprivacy da te",
+        "dev_description": (
+            "Installa scanprivacy, usalo nell'integrazione continua o come servizio, e leggi come osserva e "
+            "che cosa non vede."
+        ),
         "cta": "Chiedi un controllo",
         "made_by": "Realizzato da Fabrizio Salmi",
         "rules_summary": "{total} regole ({passive} passive, {refusal} nella verifica del rifiuto)",
@@ -204,6 +225,11 @@ STRINGS: dict[str, dict] = {
     },
 }
 
+# One plain sentence per rule, for the report card: what a finding means to someone who is not
+# technical. Chosen by rule id, so it stays right when the example scan changes; a rule without a
+# sentence (the refusal pass, which never reaches the card, or a rule added later) gets "_fallback".
+PLAIN: dict[str, dict[str, str]] = json.loads((ROOT / "site" / "plain.json").read_text(encoding="utf-8"))
+
 # A meta policy: GitHub Pages cannot send response headers, so this is the strictest form of the
 # policy the platform allows. Everything the site loads is its own (the page, the stylesheet, the
 # scripts, the fonts, the preview image); frame-ancestors is ignored in a meta tag and is not listed.
@@ -245,7 +271,10 @@ HEAD = """<!doctype html>
 <a class="skip" href="#main">{skip}</a>
 <header class="site-header"><div class="frame">
 <a class="wordmark" href="{home}"><svg viewBox="0 0 32 32" aria-hidden="true" focusable="false"><rect width="32" height="32" rx="7"/><path d="M8 11h16M8 16h16M8 21h9"/></svg>scanprivacy</a>
-<nav class="site-nav" aria-label="{nav_label}">{nav}</nav>
+<nav class="site-nav" aria-label="{nav_label}">
+<button class="menu-button" type="button" popovertarget="site-menu" aria-controls="site-menu"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span class="sr-only">{menu}</span></button>
+<ul id="site-menu" class="site-menu" popover="auto" role="list">{nav}</ul>
+</nav>
 {switch}
 <a class="header-cta" href="{cta_href}">{cta}</a>
 </div></header>
@@ -323,7 +352,8 @@ def _no_inline_style(body: str) -> str:
 
 
 def _unescape_md(text: str) -> str:
-    """A report heading as a reader sees it, without the backslashes of Markdown escaping."""
+    """A report heading as a reader sees it, without code span marks or the backslashes of escaping."""
+    text = re.sub(r"(`+) ?(.*?) ?\1", r"\2", text)
     return html.unescape(re.sub(r"\\([\\`*_\[\]<>|~&/#])", r"\1", text))
 
 
@@ -371,13 +401,14 @@ def _landing_href(lang: str, anchor: str, on_landing: bool) -> str:
 
 
 def _nav(lang: str, current: str, on_landing: bool) -> str:
+    """The sections of the landing page, then the two other places a visitor can go."""
     s = STRINGS[lang]
-    links = "".join(
-        f'<a href="{_landing_href(lang, anchor, on_landing)}">{label}</a>' for anchor, label in s["nav"]
-    )
-    here = ' aria-current="page"' if current == "docs" else ""
+    here = ' aria-current="page"'
     english = ' hreflang="en"' if lang != "en" else ""
-    return links + f'<a href="/docs/"{english}{here}>{s["docs"]}</a>'
+    links = [f'<a href="{_landing_href(lang, anchor, on_landing)}">{label}</a>' for anchor, label in s["nav"]]
+    links.append(f'<a href="/{s["dev_slug"]}"{here if current == "developers" else ""}>{s["developers"]}</a>')
+    links.append(f'<a href="/docs/"{english}{here if current == "docs" else ""}>{s["docs"]}</a>')
+    return "".join(f"<li>{link}</li>" for link in links)
 
 
 def _switch(lang: str, alternates: dict[str, str] | None) -> str:
@@ -387,9 +418,11 @@ def _switch(lang: str, alternates: dict[str, str] | None) -> str:
     # The English root is the one address that may send an Italian browser to /it/: ask for English by name.
     if target == "/":
         target = STRINGS["en"]["home"]
+    # The name in full, and its two letters where the header has no room for it.
     return (
-        f'<a class="lang-switch" href="{target}" hreflang="{other}" lang="{other}" '
-        f'data-lang-choice="{other}">{STRINGS[other]["name"]}</a>'
+        f'<a class="lang-switch" href="{target}" hreflang="{other}" lang="{other}" data-lang-choice="{other}">'
+        f'<span class="lang-name">{STRINGS[other]["name"]}</span>'
+        f'<span class="lang-code" aria-hidden="true">{STRINGS[other]["code"]}</span></a>'
     )
 
 
@@ -433,6 +466,7 @@ def page(
         switch=_switch(lang, alternates),
         cta=s["cta"],
         cta_href=cta_href,
+        menu=s["menu"],
         nav_label=s["nav_label"],
         nav=_nav(lang, current, on_landing),
     )
@@ -492,12 +526,21 @@ def _example_summary(example_dir: Path) -> dict | None:
                     _unescape_md(re.sub(r"^[^\w]+", "", m.group(1)).strip())
                     for m in re.finditer(r"^###\s+(.+)$", source.read_text(encoding="utf-8"), re.M)
                 ]
+        # One line per kind of finding: two services caught by the same rule would otherwise read
+        # as the same sentence twice. `index` is where its title sits in the report.
+        kinds: dict[str, dict] = {}
+        for index, finding in enumerate(findings):
+            rule = str(finding.get("rule_id") or str(finding["id"]).split(":")[0])
+            if rule in kinds:
+                kinds[rule]["count"] += 1
+            else:
+                kinds[rule] = {"rule": rule, "severity": finding["severity"], "id": finding["id"], "index": index, "count": 1}
         return {
             "grade": str(verdict["grade"]),
             "counts": {name: int(verdict["counts"].get(name, 0)) for name in SEVERITIES},
             "site": data.get("site", {}).get("domain") or data.get("url", ""),
             "date": str(data.get("started_at", ""))[:10],
-            "findings": [(f["severity"], f["id"]) for f in findings[:3]],
+            "findings": list(kinds.values())[:3],
             "titles": titles,
         }
     except (KeyError, ValueError, TypeError, AttributeError):
@@ -521,11 +564,17 @@ def _specimen(summary: dict, lang: str) -> str:
     counts = "".join(
         f'<div><dt>{s["severity"][name]}</dt><dd>{summary["counts"][name]}</dd></div>' for name in SEVERITIES
     )
-    top = "".join(
-        f'<li><span class="sev sev-{html.escape(sev)}">{html.escape(s["severity"].get(sev, sev))}</span>'
-        f"<span{foreign}>{html.escape(titles[i] if i < len(titles) else ident)}</span></li>"
-        for i, (sev, ident) in enumerate(summary["findings"])
-    )
+    top = ""
+    for kind in summary["findings"]:
+        severity, index = kind["severity"], kind["index"]
+        plain = PLAIN.get(kind["rule"], PLAIN["_fallback"])[lang]
+        title = titles[index] if index < len(titles) else str(kind["id"])
+        more = f' &middot; {s["same_kind"].format(n=kind["count"])}' if kind["count"] > 1 else ""
+        top += (
+            f'<li><span class="sev sev-{html.escape(severity)}">{html.escape(s["severity"].get(severity, severity))}</span>'
+            f'<div><p class="finding-plain">{html.escape(plain)}</p>'
+            f'<p class="finding-title"><span{foreign}>{html.escape(title)}</span>{more}</p></div></li>'
+        )
     grade = html.escape(summary["grade"])
     shown = grade if len(grade) == 1 else s["no_grade"]
     meaning = s["grade_meaning"].get(summary["grade"], "")
@@ -665,6 +714,16 @@ def build(out: Path, example_dir: Path | None = None, contact_email: str = "") -
             alternates=landing_alternates, redirect=(lang == "en"),
         )
 
+    # developer pages: install, CI, service, method and limits, apart from the landing page
+    developer_alternates = {lang: STRINGS[lang]["dev_slug"] for lang in LANGS}
+    for lang in LANGS:
+        s = STRINGS[lang]
+        body = (ROOT / "site" / s["dev_body"]).read_text(encoding="utf-8")
+        emit(
+            f'{s["dev_slug"]}index.html', s["dev_title"], body, lang=lang, current="developers",
+            description=s["dev_description"], alternates=developer_alternates,
+        )
+
     # 404 for GitHub Pages: one file for every missing address, so it speaks both languages
     emit(
         "404.html", "Page not found",
@@ -685,9 +744,6 @@ def build(out: Path, example_dir: Path | None = None, contact_email: str = "") -
             s = STRINGS[lang]
             md_text = (example_dir / s["example_md"]).read_text(encoding="utf-8")
             md_text = _EMOJI_LEAD.sub(r"\1 ", md_text).replace("<details>", '<details markdown="1">')
-            # The report escapes "://" so that a Markdown viewer does not make a link of it; here the
-            # backslashes would be shown. This renderer does not autolink, so removing them is safe.
-            md_text = md_text.replace(":\\/\\/", "://")
             title, body, tokens = render_markdown(md_text, lang)
             has_pdf = (example_dir / s["example_pdf_in"]).is_file()
             pdf_item = f'<li><a href="/{s["example_slug"]}{s["example_pdf_out"]}">{s["example_file_pdf"]}</a></li>' if has_pdf else ""

@@ -1,16 +1,16 @@
 <div class="frame">
   <section class="hero{{HERO_CLASS}}" aria-labelledby="top">
     <div class="hero-text">
-      <p class="eyebrow">Open source privacy check for websites</p>
+      <p class="eyebrow">Privacy check · GDPR, ePrivacy, AI Act</p>
       <h1 id="top">What your website does before a visitor says yes.</h1>
-      <p class="lede">Opening a page can be enough for a site to contact other companies and write cookies, before anyone presses a button. scanprivacy opens yours as a first-time visitor and shows where it falls short of European privacy rules (GDPR, ePrivacy, AI Act), with the proof.</p>
+      <p class="lede">Your site may contact other companies and write cookies before anyone accepts. scanprivacy checks what actually happens and shows you the proof.</p>
       <p class="actions">
         <a class="button" href="#consulting">Ask me to check your site</a>
         {{EXAMPLE_LINK}}
       </p>
-      <p class="hero-note">The software is free and open source. This page sets no cookies and loads nothing from other websites.</p>
     </div>
     {{SPECIMEN}}
+    <p class="hero-note">The software is free and open source. This page sets no cookies and loads nothing from other websites.</p>
   </section>
 
   <dl class="strip">
@@ -270,148 +270,12 @@
 </section>
 
 <section class="section" id="developers" aria-labelledby="developers-title">
-  <div class="frame">
-    <div class="section-head">
+  <div class="frame pointer">
+    <div>
       <p class="eyebrow">For developers and technical teams</p>
       <h2 id="developers-title">Run it yourself</h2>
       <p class="section-intro">scanprivacy runs from the command line, in continuous integration or as an HTTP service.</p>
     </div>
-
-    <div class="stack dev">
-      <div>
-<pre data-copy><code>pipx install scanprivacy
-scanprivacy install-browser
-scanprivacy scan https://example.org --pdf report.pdf --json evidence.json</code></pre>
-        <p class="actions">
-          <a class="button button-quiet" href="/docs/quickstart.html">Read the quickstart</a>
-          <a href="/docs/">All documentation</a>
-          <a href="https://github.com/fabriziosalmi/scanprivacy">Source on GitHub</a>
-        </p>
-      </div>
-
-      <div class="dev-grid">
-        <div>
-          <h3>In continuous integration</h3>
-<pre data-copy><code>- uses: fabriziosalmi/scanprivacy@v1
-  with:
-    url: https://www.example.org
-    fail-on: critical</code></pre>
-        </div>
-        <div>
-          <h3>As a service</h3>
-<pre data-copy><code>docker build -t scanprivacy .
-docker run --rm \
-  -e SCANPRIVACY_API_KEY="$(python -c 'import secrets;print(secrets.token_urlsafe(32))')" \
-  -e SCANPRIVACY_CONTACT=you@example.org \
-  -p 127.0.0.1:8099:8099 -v scanprivacy-data:/data scanprivacy</code></pre>
-          <p>It refuses to listen beyond loopback without an API key, because every request it makes reaches third parties in your name. Read <a href="/docs/deploy.html">Deployment</a> before exposing it.</p>
-        </div>
-      </div>
-
-      <div>
-        <h3>How it observes</h3>
-        <ol class="pipeline" aria-label="Four stages of a scan">
-          <li class="pipe-step">
-            <span class="pipe-num">01</span>
-            <strong>Input</strong>
-            <span>Any public URL. Nothing is installed on the site.</span>
-          </li>
-          <li class="pipe-step">
-            <span class="pipe-num">02</span>
-            <strong>Observe</strong>
-            <span>One clean browser visit: requests, cookies, storage, headers, TLS and legal notices.</span>
-          </li>
-          <li class="pipe-step">
-            <span class="pipe-num">03</span>
-            <strong>Check</strong>
-            <span>Evaluates GDPR, ePrivacy and AI Act rules, comparing the facts with what the notice declares.</span>
-          </li>
-          <li class="pipe-step">
-            <span class="pipe-num">04</span>
-            <strong>Report</strong>
-            <span>Fail-closed grade A to F, with verifiable evidence, reproduction steps and fixes.</span>
-          </li>
-        </ol>
-      </div>
-
-      <dl class="facts">
-        <div>
-          <dt>One visit, no choice</dt>
-          <dd>The page is loaded once, as a visitor who has neither accepted nor refused anything. What loads before that choice is what gets reported. The opt-in refusal pass is the only mode that touches a consent banner, and it writes a separate document.</dd>
-        </div>
-        <div>
-          <dt>Evidence first</dt>
-          <dd>Each finding lists the requests, cookies or headers that produced it, with steps to check it yourself using a browser and curl. A read that failed is a stated limit in the report, never an absence.</dd>
-        </div>
-        <div>
-          <dt>Polite by construction</dt>
-          <dd>It honours robots.txt, makes at most one page load per second to a host, never requests URLs that change state, and names its operator and a contact address in the User-Agent.</dd>
-        </div>
-        <div>
-          <dt>Reproducible</dt>
-          <dd>The JSON result carries digests of the observation and of the rules applied. <code>scanprivacy verify</code> recomputes them, and two results can be compared finding by finding with <code>scanprivacy diff</code>.</dd>
-        </div>
-      </dl>
-
-      <div>
-        <h3>What you get</h3>
-        <div class="table-wrap" role="region" aria-label="Outputs, scrollable" tabindex="0">
-          <table>
-            <thead><tr><th scope="col">Output</th><th scope="col">Command</th><th scope="col">Use</th></tr></thead>
-            <tbody>
-              <tr><th scope="row">Report, PDF and Markdown</th><td><code>scan --pdf --md</code></td><td>English and Italian, with remediation steps for each finding.</td></tr>
-              <tr><th scope="row">Evidence, JSON</th><td><code>scan --json</code>, <code>verify</code>, <code>diff</code></td><td>The observation and the digests that make it checkable.</td></tr>
-              <tr><th scope="row">SARIF</th><td><code>sarif</code>, the GitHub Action</td><td>Findings in code scanning.</td></tr>
-              <tr><th scope="row">Badge, SVG</th><td><code>badge</code></td><td>The current grade for a README.</td></tr>
-              <tr><th scope="row">Signed attestation</th><td><code>attest</code>, <code>verify-attestation</code></td><td>Show that a report is the one that was published (cosign).</td></tr>
-              <tr><th scope="row">HTTP API</th><td><code>serve</code></td><td>Scans as a service, behind an API key.</td></tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      <div>
-        <h3>Evidence you can check</h3>
-        <p>A report is a claim about a site at one moment. The JSON result next to it holds what was observed, and the digests in it let anyone confirm that the report describes that evidence and that the same rules were applied.</p>
-        <ol class="chain" aria-label="Verification chain from observation to transparency log">
-          <li class="chain-node">
-            <strong>Observation</strong>
-            <code>evidence.json</code>
-          </li>
-          <li class="chain-node">
-            <strong>SHA-256 digests</strong>
-            <span>evidence, rules, knowledge</span>
-          </li>
-          <li class="chain-node">
-            <strong>in-toto statement</strong>
-            <span>binds PDF, SARIF, JSON</span>
-          </li>
-          <li class="chain-node">
-            <strong>Cosign + Rekor</strong>
-            <span>public transparency log</span>
-          </li>
-        </ol>
-<pre data-copy><code>$ scanprivacy verify evidence.json
-evidence intact    : yes
-findings intact    : yes
-  declared         : 923abf4d7fb19067…
-  recomputed       : 923abf4d7fb19067…
-ruleset unchanged  : yes
-knowledge unchanged: yes</code></pre>
-      </div>
-
-      <div>
-        <h3>Known limits</h3>
-        <ul class="plain-list">
-          <li>It observes once by default, from one place. A single visit is a photograph: two loads of the same page can differ, so <code>--repeat N</code> measures stability across loads and <code>diff</code> shows variance instead of hiding it.</li>
-          <li>The default pass expresses no consent, so what a site does after acceptance is not verified. The refusal pass covers refusal only, for the consent platforms it knows.</li>
-          <li>What a page does only when the visitor acts is not observed: microphone, camera, location, clipboard and requests made after a click.</li>
-          <li>A scan covers one deployment. Sibling hosts the entry page links to are listed in the page plan and not followed.</li>
-          <li>Text-based checks, such as the Art. 13 elements of a privacy notice, can miss an unusual wording, which is why those findings carry lower confidence.</li>
-          <li>It is not legal advice and not a certification.</li>
-        </ul>
-        <p><a href="https://github.com/fabriziosalmi/scanprivacy/blob/main/README.md#known-limits-v01">Read the full list of known limits</a></p>
-      </div>
-    </div>
+    <p><a class="button button-quiet" href="/developers/">Install it, run it in CI and read the technical details</a></p>
   </div>
 </section>

@@ -4,7 +4,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 
 ## [Unreleased]
 
-- Site: the landing page exists in English and in Italian (`/it/`), written first for readers who are not technical, with a consulting section. A first visit to `/` from a browser whose first language is Italian goes to `/it/`; nothing is stored unless the visitor clicks the language link. The example report is observed once and published in both languages (`site/make_example.py`). The contact e-mail address comes from the `SITE_CONTACT_EMAIL` repository variable.
+- Site: the landing page exists in English and in Italian (`/it/`), written first for readers who are not technical, with a consulting section. Install, CI, method and limits are on their own pages (`/developers/`, `/it/sviluppatori/`). The report card gives each finding a plain sentence chosen by rule id (`site/plain.json`). A first visit to `/` from a browser whose first language is Italian goes to `/it/`; nothing is stored unless the visitor clicks the language link. The example report is observed once and published in both languages (`site/make_example.py`). The contact e-mail address comes from the `SITE_CONTACT_EMAIL` repository variable.
 
 ## [0.1.6]
 
