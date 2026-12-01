@@ -1021,3 +1021,24 @@ dpia:
     vulnerable_subjects: Dati relativi a interessati vulnerabili
     innovative_technology: Uso innovativo di nuove tecnologie
     prevents_rights: Trattamento che impedisce agli interessati di esercitare un diritto o avvalersi di un servizio
+
+area:
+  web: "web"
+  consent: "consenso"
+  privacy-engineering: "progettazione privacy"
+  application-security: "sicurezza applicativa"
+  supply-chain: "fornitori"
+  infrastructure: "infrastruttura"
+  identity: "identità"
+  governance: "governance"
+  tls: "TLS"
+  third-parties: "terze parti"
+  documentation: "documentazione"
+  credentials: "credenziali"
+  session: "sessioni"
+  inventory: "inventario"
+  transparency: "trasparenza"
+  storage: "memoria del dispositivo"
+  method: "metodo"
+  cost: "costi"
+  ai-governance: "governo dell'IA"
