@@ -42,7 +42,7 @@ class _Other(BaseHTTPRequestHandler):
             self.send_header("content-length", "0")
             self.end_headers()
             return
-        if self.path == "/slow":
+        if self.path.startswith("/slow"):
             time.sleep(8)
         self.send_response(200)
         if self.path == "/framed":
@@ -165,6 +165,134 @@ def test_one_unreadable_request_does_not_cost_the_others(monkeypatch):
     obs, third, _ = _observe("<img src='OTHER/slow'><img src='OTHER/img'>", {})
     assert [r.path for r in third] == ["/img"] and obs.error is None
     assert any(f.startswith("unanswered") for f in obs.probe_failures)
+
+
+# --- announced is not sent
+
+# Many hosts, because the browser also limits the connections to each, and that is not the queue
+# these pages are about.
+QUEUED = {
+    "a stylesheet that never answers, and images behind it": (
+        "<link rel='stylesheet' href='http://css.test:PORT/slow?css'>"
+        + "".join(f"<img src='http://h{n % 12}.test:PORT/slow?{n}'>" for n in range(30))
+        + "<img src='http://last.test:PORT/last'>"
+    ),
+    "more low-priority requests than the browser sends at once": "".join(
+        f"<script>fetch('http://{host}', {{mode: 'no-cors', priority: 'low'}}).catch(() => 0)</script>"
+        for host in [*(f"h{n % 12}.test:PORT/slow?{n}" for n in range(60)), "last.test:PORT/last"]
+    ),
+}
+
+
+async def _observe_named(url: str):
+    """Observe with every `.test` name on this machine, and what had arrived when the visit ended."""
+    from playwright.async_api import async_playwright
+
+    from scanprivacy.observe.browser import launch_browser, observe_url
+
+    async with async_playwright() as pw:
+        browser = await launch_browser(pw, args=["--host-resolver-rules=MAP *.test 127.0.0.1"])
+        try:
+            return await observe_url(browser, url, QUICK), list(ARRIVED)
+        finally:
+            await browser.close()
+
+
+@pytest.mark.parametrize("body", QUEUED.values(), ids=QUEUED)
+def test_a_request_the_browser_keeps_in_its_queue_is_not_a_contact(body):
+    """On a slow page the last request is announced and never sent. Naming its host accused a
+    company that had received nothing."""
+    other, port = _serve(_Other)
+    site, site_port = _serve(_site(body.replace("PORT", str(port)), {}))
+    ARRIVED.clear()
+    try:
+        obs, arrived = asyncio.run(_observe_named(f"http://site.test:{site_port}/"))
+    finally:
+        other.shutdown()
+        site.shutdown()
+    slow = [r for r in obs.requests if r.path == "/slow"]
+    # How long the queue is depends on the Chromium build: what may not happen is naming a host that
+    # received nothing.
+    assert "/last" in arrived or not [r for r in obs.requests if r.path == "/last"]
+    assert slow, "the hosts that did receive a request are listed"
+    assert len(slow) <= len(arrived), "never more contacts than arrivals"
+
+
+def test_a_request_held_by_the_service_worker_of_the_page_is_not_a_contact():
+    worker = (
+        "self.addEventListener('install', e => self.skipWaiting());"
+        "self.addEventListener('activate', e => e.waitUntil(clients.claim()));"
+        "self.addEventListener('fetch', e => { if (e.request.url.includes('/held')) e.respondWith(new Promise(() => {})) })"
+    )
+
+    class Site(BaseHTTPRequestHandler):
+        def log_message(self, *args):
+            pass
+
+        def do_GET(self):  # noqa: N802
+            script = self.path == "/sw.js"
+            page = (
+                "<!doctype html><meta charset='utf-8'><script>navigator.serviceWorker.register('/sw.js');"
+                "navigator.serviceWorker.ready.then(() => setTimeout(() => { new Image().src = "
+                f"'http://127.0.0.1:{other_port}/held'; document.title = 'asked' }}, 300))</script>"
+            )
+            raw = (worker if script else page).encode()
+            self.send_response(200)
+            self.send_header("content-type", "application/javascript" if script else "text/html")
+            self.send_header("content-length", str(len(raw)))
+            self.end_headers()
+            self.wfile.write(raw)
+
+    other, other_port = _serve(_Other)
+    site, site_port = _serve(Site)
+    ARRIVED.clear()
+    try:
+        obs = asyncio.run(observe(f"http://localhost:{site_port}/", QUICK))
+    finally:
+        other.shutdown()
+        site.shutdown()
+    assert obs.title == "asked" and ARRIVED == [], "the premise"
+    assert not [r for r in obs.requests if r.path == "/held"]
+
+
+def test_without_the_wire_every_failure_stays_a_contact(monkeypatch):
+    """The reading that can name a host too many, and never one too few, with the reason recorded."""
+    from scanprivacy.observe import browser as module
+
+    async def unavailable(self, context, page):
+        raise RuntimeError("no session")
+
+    monkeypatch.setattr(module.Wire, "attach", unavailable)
+    obs, third, arrived = _observe(ASSETS, {"content-security-policy": STRICT})
+    assert arrived == [] and len(third) == 3 and obs.refused_requests == []
+    assert "wire: RuntimeError" in obs.probe_failures
+
+
+def test_a_failure_the_wire_did_not_see_stays_a_contact(monkeypatch):
+    """A frame of another site runs in a process of its own, which this session does not see."""
+    from scanprivacy.observe import browser as module
+
+    monkeypatch.setattr(module.Wire, "saw", lambda self, url: False)
+    obs, third, _ = _observe(ASSETS, {"content-security-policy": STRICT})
+    assert len(third) == 3 and obs.refused_requests == []
+
+
+def _event(rid, url):
+    return {"requestId": rid, "request": {"url": url}}
+
+
+def test_only_the_hops_of_a_chain_that_left_are_said_to_have_left():
+    from scanprivacy.observe.wire import Wire
+
+    wire = Wire()
+    for url in ("https://a.test/r#x", "https://b.test:8443/two", "https://c.test/refused", "data:text/plain,x"):
+        wire._on_announced(_event("1", url))
+    wire._on_left({"requestId": "1", "headers": {"Host": "a.test"}})
+    wire._on_left({"requestId": "1", "headers": {":authority": "B.test:8443"}})
+    wire._on_left({"requestId": "2", "headers": {"Host": "c.test"}})
+    assert [wire.left(u) for u in ("https://a.test/r", "https://u:p@b.test:8443/two", "https://c.test/refused")] == [True, False, False]
+    assert wire.left("https://b.test:8443/two") and wire.saw("https://c.test/refused#y")
+    assert not wire.saw("data:text/plain,x") and not wire.saw("https://d.test/")
 
 
 # --- behind the request guard or the egress proxy (the API) nothing is read as "never sent"
