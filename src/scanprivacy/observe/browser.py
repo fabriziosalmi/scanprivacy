@@ -11,7 +11,7 @@ from __future__ import annotations
 import re
 import time
 from html.parser import HTMLParser
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from typing import Any
 from urllib.parse import urljoin, urlsplit
 
@@ -138,6 +138,21 @@ class BrowserUnavailable(RuntimeError):
 # mixed-content blocking. Other failures stay evidence: with a refused answer (CORS,
 # X-Frame-Options, frame-ancestors) or a network error the browser did try.
 NEVER_SENT = frozenset({"csp", "mixed-content"})
+
+
+def _capped(requests: list[Request], limit: int) -> list[Request]:
+    """The first `limit` requests, and after them the first of every host not among those: a page
+    that asks for many files must not push a recipient out of the report. A host reached by the page
+    and by a document it embeds counts as two, because the report treats them differently. Bounded at
+    twice the limit."""
+    kept = requests[:limit]
+    known = {(r.host, r.frame_depth > 0) for r in kept}
+    for request in requests[limit:]:
+        key = (request.host, request.frame_depth > 0)
+        if key not in known and len(kept) < 2 * limit:
+            known.add(key)
+            kept.append(request)
+    return kept
 
 
 async def launch_browser(playwright, **kwargs):
@@ -450,29 +465,46 @@ async def observe_in_context(context, url: str, settings: Settings = DEFAULTS) -
         frame_depth: int = 0,
         frame_url: str | None = None,
         t_ms: int | None = None,
-    ) -> None:
+        into: list[Request] | None = None,
+    ) -> Request | None:
         parts = urlsplit(url_)
         if parts.scheme not in ("http", "https"):
-            return
-        requests.append(
-            Request(
-                url=url_,
-                host=parts.netloc.lower(),
-                method=method,
-                path=parts.path,
-                status=status,
-                content_type=ctype,
-                resource_type=rtype,
-                failed=failed,
-                peer_ip=peer,
-                t_ms=_elapsed() if t_ms is None else t_ms,
-                frame_depth=frame_depth,
-                frame_url=frame_url,
-            )
+            return None
+        entry = Request(
+            url=url_,
+            host=parts.netloc.lower(),
+            method=method,
+            path=parts.path,
+            status=status,
+            content_type=ctype,
+            resource_type=rtype,
+            failed=failed,
+            peer_ip=peer,
+            t_ms=_elapsed() if t_ms is None else t_ms,
+            frame_depth=frame_depth,
+            frame_url=frame_url,
         )
+        (requests if into is None else into).append(entry)
+        return entry
 
     async def on_response(resp: Response) -> None:
         try:
+            # Recorded before anything is awaited. The address takes a round trip to the browser, and
+            # on a busy page the answer came after hundreds of later requests: the record then fell
+            # past the limit on them, and a recipient that had answered was left out of the report.
+            depth, frame_url = _frame_origin(resp.request)
+            recorded = _record(
+                resp.url,
+                resp.request.method,
+                resp.request.resource_type,
+                resp.status,
+                resp.headers.get("content-type"),
+                False,
+                None,
+                depth,
+                frame_url,
+            )
+            unanswered.pop(resp.request, None)
             try:
                 egress = egress_of(page.context)
                 if egress is not None:
@@ -488,19 +520,8 @@ async def observe_in_context(context, url: str, settings: Settings = DEFAULTS) -
                 peer = None
                 if "server_addr" not in " ".join(listener_failures):
                     listener_failures.append(f"server_addr: {type(exc).__name__}")
-            depth, frame_url = _frame_origin(resp.request)
-            _record(
-                resp.url,
-                resp.request.method,
-                resp.request.resource_type,
-                resp.status,
-                resp.headers.get("content-type"),
-                False,
-                peer,
-                depth,
-                frame_url,
-            )
-            unanswered.pop(resp.request, None)
+            if recorded is not None:
+                recorded.peer_ip = peer
         except Exception as exc:  # pragma: no cover (losing one entry beats losing the visit)
             listener_failures.append(f"response_listener: {type(exc).__name__}")
 
@@ -671,23 +692,34 @@ async def observe_in_context(context, url: str, settings: Settings = DEFAULTS) -
             obs.probe_failed("iframes", exc)
 
         obs.links = all_links
+        ordered = requests
         if wire is not None:
             try:
                 await wire.settle()
             except Exception as exc:
                 listener_failures.append(f"wire: {type(exc).__name__}")
-            for req, at in [*refusals, *unanswered.items()]:
+            kept: list[Request] = []
+            unfinished: list[Request] = []
+            for req, at in refusals:
                 try:
-                    sent = wire.left(req.url)
-                    if req.failure in NEVER_SENT and wire.saw(req.url) and not sent:
+                    if wire.never_left(req.url):
                         entry = {"url": req.url, "reason": req.failure}
                         if entry not in refused and len(refused) < settings.max_subresources:
                             refused.append(entry)
-                    elif sent or req.failure:
-                        _record(req.url, req.method, req.resource_type, None, None, True, None, *_frame_origin(req), at)
+                    else:
+                        _record(req.url, req.method, req.resource_type, None, None, True, None, *_frame_origin(req), at, kept)
                 except Exception as exc:  # one odd request must not cost the others
+                    listener_failures.append(f"refused: {type(exc).__name__}")
+            for req, at in unanswered.items():
+                try:
+                    if wire.left(req.url):
+                        _record(req.url, req.method, req.resource_type, None, None, True, None, *_frame_origin(req), at, unfinished)
+                except Exception as exc:
                     listener_failures.append(f"unanswered: {type(exc).__name__}")
-        obs.requests = requests[: settings.max_subresources]
+            # Refusals return to the place they happened at, and what was found besides comes last.
+            ordered = sorted([*requests, *kept], key=lambda r: r.t_ms or 0) + unfinished
+        # copies: an address still on its way must not change evidence that has been read
+        obs.requests = [replace(r) for r in _capped(ordered, settings.max_subresources)]
 
     except Exception as e:
         obs.error = f"{type(e).__name__}: {e}"
