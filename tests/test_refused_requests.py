@@ -402,6 +402,52 @@ def test_a_host_reached_by_another_way_out_of_the_visit_stays_a_contact(html, an
     assert not [r for r in obs.refused_requests if "t0.test" in r["url"]], "and is not called never sent"
 
 
+@pytest.mark.parametrize("by", ["a worker of the page", "a frame of another site"])
+def test_a_host_the_page_is_refused_and_something_else_is_still_asking_stays_a_contact(by):
+    """It received the request, and has not answered when the visit ends."""
+
+    class Handler(BaseHTTPRequestHandler):
+        def log_message(self, *args):
+            pass
+
+        def do_GET(self):  # noqa: N802
+            host, port = self.headers["host"].split(":")[0], self.server.server_port
+            ask = f"fetch('http://t9.test:{port}/slow', {{mode: 'no-cors'}}).catch(() => 0)"
+            kind, body, policy = "text/html", "x", ""
+            if host == "t9.test":
+                ARRIVED.append(self.path)
+                time.sleep(6)
+            elif self.path == "/worker.js":
+                kind, body = "application/javascript", ask
+            elif host == "t1.test":
+                body = f"<script>{ask}</script>"
+            else:
+                policy = f"default-src 'self' 'unsafe-inline'; frame-src http://t1.test:{port}"
+                way = "<script>new Worker('/worker.js')</script>" if by.startswith("a worker") else f"<iframe src='http://t1.test:{port}/frame'></iframe>"
+                body = way + f"<img src='http://t9.test:{port}/slow'>"
+            raw = body.encode()
+            try:
+                self.send_response(200)
+                self.send_header("content-type", kind)
+                if policy:
+                    self.send_header("content-security-policy", policy)
+                self.send_header("content-length", str(len(raw)))
+                self.end_headers()
+                self.wfile.write(raw)
+            except OSError:
+                pass
+
+    server, port = _serve(Handler)
+    ARRIVED.clear()
+    try:
+        obs, arrived = asyncio.run(_observe_named(f"http://site.localhost:{port}/"))
+    finally:
+        server.shutdown()
+    assert "/slow" in arrived, "the premise"
+    assert [r for r in obs.requests if r.host.startswith("t9.test")]
+    assert not obs.refused_requests
+
+
 # --- the limit on recorded requests
 
 def _made(host, depth=0):
