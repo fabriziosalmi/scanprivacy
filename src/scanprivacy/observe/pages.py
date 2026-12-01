@@ -9,8 +9,8 @@ Two constraints shape the selection:
 - **Deterministic.** The same site must yield the same pages, or two scans stop
   being comparable and `scanprivacy diff` starts reporting churn that never happened.
   Every ordering here is total: kind, then depth, then URL.
-- **Representative, not exhaustive.** A handful of pages of *different kinds*:
-  the entry, a contact page, a service page, a leaf article: surfaces far more
+- **Representative, not exhaustive.** A handful of pages of *different kinds*
+  (the entry, a contact page, a service page, a leaf article) surfaces far more
   than ten pages of the same news index. Crawling deeper is somebody else's
   budget and somebody else's server.
 """
@@ -103,7 +103,7 @@ class PageCandidate:
     why: str
     """Why this page was chosen, as a catalogue key.
 
-    A phrase here would be an English phrase, and it is printed in the report:
+    A phrase here would be an English phrase, and it is printed in the report,
     which is rendered in the reader's language. Keys are resolved at render
     time, like every other sentence the engine produces."""
 
@@ -151,7 +151,7 @@ def same_deployment(host: str, site_host: str) -> bool:
 
     The apex and its `www.` are the one pair that really is a single
     deployment (usually the same server, and typically one redirecting to the
-    other) so they stay together.
+    other), so they stay together.
     """
     return _apex(host) == _apex(site_host)
 

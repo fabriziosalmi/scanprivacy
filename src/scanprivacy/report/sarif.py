@@ -1,7 +1,7 @@
 """SARIF 2.1.0 export.
 
 The point is not the file format. It is that a privacy finding becomes an item
-in the same queue a developer already works from: GitHub's Security tab:
+in the same queue a developer already works from, GitHub's Security tab,
 instead of a PDF somebody has to remember to read.
 
 Three properties make the difference between a tolerated integration and a
@@ -87,7 +87,7 @@ def _rule_help_markdown(rendered: RenderedFinding, t: Translator) -> str:
 
 def _message(rendered: RenderedFinding, t: Translator, anchor: SourceAnchor | None) -> str:
     """What the developer reads in the alert. Title, then the fix, then the
-    steps: anything longer than this gets skimmed."""
+    steps; anything longer than this gets skimmed."""
     lines = [rendered.title]
     if rendered.remediation:
         lines.append("")

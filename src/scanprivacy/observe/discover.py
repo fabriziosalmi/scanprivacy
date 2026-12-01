@@ -1,8 +1,8 @@
 """Finding the *actual* legal documents.
 
 privacy-pa matched any link whose text or href contained "privacy". On a
-municipality site that works. On federprivacy.org: an association whose every
-article is about privacy: it picks up a webinar page and the whole conformance
+municipality site that works. On federprivacy.org, an association whose every
+article is about privacy, it picks up a webinar page and the whole conformance
 reading collapses: the engine would read the wrong document, then declare
 vendors "undisclosed" against a text that was never the notice.
 
@@ -141,9 +141,9 @@ def score_link(kind: str, text: str, href: str) -> tuple[int, str]:
         score -= 3
         why.append("discovery.long_text")
 
-    # Catalogue keys, joined. This string reaches the report: it is how a
-    # reader checks that the engine picked the document they would have picked
-    #: so it renders in their language like everything else.
+    # Catalogue keys, joined. This string reaches the report (it is how a
+    # reader checks that the engine picked the document they would have picked),
+    # so it renders in their language like everything else.
     return score, ",".join(why)
 
 
