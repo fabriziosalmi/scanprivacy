@@ -77,6 +77,13 @@ CAUGHT = [
     ("retention", "I dati di navigazione non persistono per più di novanta giorni"),
     ("last_updated", "This Privacy Policy is effective as of November 4th, 2025."),
     ("last_updated", "Valida dal 12 giugno 2026"),
+    # found on static project sites, whose whole list of recipients is who hosts them
+    ("recipients", "The pages are hosted by GitHub, Inc. (USA) through GitHub Pages."),
+    ("recipients", "It is served by GitHub, Inc. behind Cloudflare, Inc."),
+    ("recipients", "Il sito è ospitato da GitHub."),
+    ("purposes", "GitHub processes your IP address to serve it and protect it against abuse."),
+    ("purposes", "The data is used only to see which pages are read."),
+    ("purposes", "Trattiamo l'indirizzo IP per erogare la pagina."),
 ]
 
 # Look-alikes the same widening must not accept: each would make an element true on a
@@ -91,6 +98,10 @@ NOT_CAUGHT = [
     ("retention", "Please keep this page for your reference"),
     ("last_updated", "Our security measures are effective against attacks"),
     ("last_updated", "We updated our logo and the colour of the buttons"),
+    ("recipients", "Fonts and scripts are served by this domain only."),
+    ("recipients", "Images are served by the same host."),
+    ("recipients", "I font sono ospitati su questo dominio."),
+    ("purposes", "We are happy to serve our community."),
 ]
 
 

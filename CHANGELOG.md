@@ -4,6 +4,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 
 ## [Unreleased]
 
+- Art. 13: a notice that names its recipient as "hosted by" or "served by" a company, or states a purpose as what the data is used for, is no longer reported as missing them. Found on static project sites. Measured on the labelled corpus: precision and recall unchanged (0.93 and 0.90; 0.98 and 0.89 held out).
+
 ## [0.1.6]
 
 - Reports read correctly again: 0.1.5 shipped headlines such as `Privacy assessment) {domain}` and many sentences punctuated with colons, left by a mechanical removal of long dashes. 151 lines repaired, punctuation only, and a test now rejects a catalogue sentence with an unclosed parenthesis or quote.
