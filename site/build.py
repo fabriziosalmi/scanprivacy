@@ -30,6 +30,9 @@ from urllib.parse import quote
 
 import markdown
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import report_page  # noqa: E402 (a sibling file: this directory is not a package)
+
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = "https://github.com/fabriziosalmi/scanprivacy"
 SITE = "https://scanprivacy.org"
@@ -125,6 +128,12 @@ STRINGS: dict[str, dict] = {
         "example_file_pdf": "Report, PDF",
         "example_file_json": "Evidence, JSON",
         "example_verify": "Check the evidence yourself:",
+        "kpi_findings": "Findings",
+        "kpi_seen": "Seen before any choice",
+        "kpi_third": "Third parties",
+        "kpi_cookies": "Cookies",
+        "kpi_storage": "Storage keys",
+        "graph_source": "Evidence graph, as Mermaid source",
         "example_note_strong": "This is output of the program, not a mock-up.",
         "example_note": (
             "It was made when this site was published, on a website the author runs. "
@@ -212,6 +221,12 @@ STRINGS: dict[str, dict] = {
         "example_file_pdf": "Rapporto, PDF",
         "example_file_json": "Prove, JSON",
         "example_verify": "Verifica le prove da te:",
+        "kpi_findings": "Rilievi",
+        "kpi_seen": "Visto prima di ogni scelta",
+        "kpi_third": "Terze parti",
+        "kpi_cookies": "Cookie",
+        "kpi_storage": "Chiavi di memoria",
+        "graph_source": "Grafo delle prove, in sorgente Mermaid",
         "example_note_strong": "Questo è un rapporto prodotto dal programma, non un modello grafico.",
         "example_note": (
             "È stato creato quando il sito è stato pubblicato, su un sito gestito dall'autore. "
@@ -376,15 +391,28 @@ def _severity_pills(body: str) -> str:
     return body
 
 
-def _toc(tokens: list[dict]) -> str:
+def _rule_anchors(body: str) -> str:
+    """Each row of the catalogue can be linked to by its rule id."""
+    return re.sub(r"<tr>(\s*<td>(?:<code>)?(PM-[A-Z]+-\d+)(?:</code>)?</td>)", r'<tr id="\2">\1', body)
+
+
+def _toc(tokens: list[dict], findings: dict[str, tuple[str, str]] | None = None) -> str:
+    """`findings` maps an anchor to a rule id and a severity: those entries take two short lines."""
+
+    def link(node: dict) -> str:
+        name = html.escape(html.unescape(re.sub("<[^>]+>", "", node["name"])))
+        if node["id"] not in (findings or {}):
+            return f'<a href="#{node["id"]}">{name}</a>'
+        rule, severity = findings[node["id"]]
+        return (
+            f'<a class="toc-finding" href="#{node["id"]}" title="{name}"><span class="toc-rule toc-{severity}">{rule}</span>'
+            f'<span class="toc-name">{name}</span></a>'
+        )
+
     def items(nodes: list[dict]) -> str:
         if not nodes:
             return ""
-        lis = "".join(
-            f'<li><a href="#{n["id"]}">{html.escape(html.unescape(re.sub("<[^>]+>", "", n["name"])))}</a>{items(n["children"])}</li>'
-            for n in nodes
-            if n["level"] <= 3
-        )
+        lis = "".join(f'<li>{link(n)}{items(n["children"])}</li>' for n in nodes if n["level"] <= 3)
         return f"<ul>{lis}</ul>"
 
     top = [n for n in tokens]
@@ -690,7 +718,7 @@ def build(out: Path, example_dir: Path | None = None, contact_email: str = "") -
     for stem in ordered:
         title, body, tokens = render_markdown(sources[stem].read_text(encoding="utf-8"))
         if stem == "rules":
-            body = _severity_pills(body)
+            body = _rule_anchors(_severity_pills(body))
         nav_items = [(f"/docs/{s}.html" if s != "index" else "/docs/", DOC_LABELS.get(s, s.title()), s == stem) for s in ordered]
         shell = _docs_shell(nav_items, "Documentation", body, _toc(tokens), wide=(stem == "rules"))
         rel = f"docs/{stem}.html" if stem != "index" else "docs/index.html"
@@ -745,12 +773,23 @@ def build(out: Path, example_dir: Path | None = None, contact_email: str = "") -
             md_text = (example_dir / s["example_md"]).read_text(encoding="utf-8")
             md_text = _EMOJI_LEAD.sub(r"\1 ", md_text).replace("<details>", '<details markdown="1">')
             title, body, tokens = render_markdown(md_text, lang)
+            evidence = example_dir / "evidence.json"
+            body = report_page.arrange(body, json.loads(evidence.read_text(encoding="utf-8")), s)
             has_pdf = (example_dir / s["example_pdf_in"]).is_file()
-            pdf_item = f'<li><a href="/{s["example_slug"]}{s["example_pdf_out"]}">{s["example_file_pdf"]}</a></li>' if has_pdf else ""
+
+            def file_link(href: str, label: str, path: Path) -> str:
+                size = report_page.file_size(path.stat().st_size)
+                return f'<li><a class="file" href="{href}">{label}<span class="file-size">{size}</span></a></li>'
+
+            pdf_item = (
+                file_link(f'/{s["example_slug"]}{s["example_pdf_out"]}', s["example_file_pdf"], example_dir / s["example_pdf_in"])
+                if has_pdf else ""
+            )
             side = (
-                f'<h2>{s["example_files"]}</h2><ul>{pdf_item}'
-                f'<li><a href="/example/evidence.json">{s["example_file_json"]}</a></li></ul>'
-                f'<p class="docs-verify">{s["example_verify"]}<br><code>scanprivacy verify evidence.json</code></p>'
+                f'<h2>{s["example_files"]}</h2><ul class="files">{pdf_item}'
+                f'{file_link("/example/evidence.json", s["example_file_json"], evidence)}</ul>'
+                f'<div class="docs-verify"><p>{s["example_verify"]}</p>'
+                "<pre data-copy><code>scanprivacy verify evidence.json</code></pre></div>"
             )
             note = (
                 f'<div class="report-note"><p><strong>{s["example_note_strong"]}</strong></p>'
@@ -762,7 +801,7 @@ def build(out: Path, example_dir: Path | None = None, contact_email: str = "") -
             )
             shell = _docs_shell(
                 [(f'/{s["example_slug"]}', s["example_nav"], True)], s["example_heading"], note + body + ask,
-                _toc(tokens), extra_nav=side, lang=lang,
+                _toc(tokens, report_page.toc_labels(body)), extra_nav=side, lang=lang,
             )
             emit(f'{s["example_slug"]}index.html', title, shell, lang=lang, current="example", alternates=alternates)
             if has_pdf:

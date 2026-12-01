@@ -54,7 +54,10 @@
     let timer;
     button.addEventListener("click", async () => {
       try {
-        await navigator.clipboard.writeText(pre.innerText.replace(/\n$/, ""));
+        // In a block that shows a session, only the commands are worth pasting.
+        const lines = pre.innerText.replace(/\n$/, "").split("\n");
+        const commands = lines.filter((line) => line.startsWith("$ ")).map((line) => line.slice(2));
+        await navigator.clipboard.writeText((commands.length ? commands : lines).join("\n"));
         button.textContent = words.copied;
         status.textContent = words.done;
       } catch {
