@@ -335,7 +335,7 @@ report:
       other: >
         at most {n} pages of the same site, chosen deterministically, one page
         load per second per host
-    method: only the public page indicated is loaded, with a headless browser
+    method: only public pages are loaded, with a headless browser
     interaction: none (no clicks, no form submissions, no authentication)
     consent: >
       no choice is expressed: what the site does to a visitor who has not yet
@@ -351,9 +351,19 @@ report:
       have found is unknown, and this report does not treat it as absent. Repeat
       the scan before drawing a conclusion from a silence in those areas.
     title: Stated limits.
+    scope:
+      one: >
+        The observation covers a single page and a single visit: tools present
+        elsewhere do not show up, and two consecutive loads may differ.
+      other: >
+        The observation covers {n} pages of the site, one visit each: tools
+        present on other pages do not show up, and two consecutive loads may
+        differ.
+    scope_fleet: >
+      Each site was observed on a limited number of pages, one visit each: tools
+      present elsewhere do not show up, and two consecutive loads may differ.
     body: >
-      The observation covers a single page and a single visit: tools present
-      elsewhere do not show up, and two consecutive loads may differ. No consent
+      No consent
       was expressed, so behaviour after acceptance is not verified. Art. 13
       elements are recognised from the text: an unusual wording can escape
       detection, which is why documentary findings carry "indicated" confidence.
@@ -513,11 +523,11 @@ record:
     reveal later modification.
   rerun:
     - pip install scanprivacy && scanprivacy install-browser
-    - "scanprivacy scan {url} --json evidence.json --md report.md --pdf report.pdf"
+    - "scanprivacy scan {url}{options} --json evidence.json --md report.md --pdf report.pdf"
     - "scanprivacy verify evidence.json   # recomputes every digest in this section"
-    - >
-      Each individual finding also carries the steps to check it with a browser
-      and curl, without this tool.
+  rerun_note: >
+    Each individual finding also carries the steps to check it with a browser
+    and curl, without this tool.
   parameters:
     user_agent: user agent
     wait_after_domcontentloaded_ms: wait after DOMContentLoaded (ms)
