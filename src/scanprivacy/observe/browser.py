@@ -144,7 +144,7 @@ NEVER_SENT = frozenset({"csp", "mixed-content"})
 def _capped(requests: list[Request], limit: int, recipient: Callable[[Request], bool]) -> list[Request]:
     """The first `limit` requests, and after them the first of every other host that is a recipient: a
     page that asks for many files must not push one out of the report. What failed after the limit is
-    not one, unless it is known to have left. A host reached by the page and by a document it embeds
+    not one, unless it left or that cannot be told. Nothing here depends on timing. A host reached by the page and by a document it embeds
     counts as two, because the report treats them differently. Bounded at twice the limit."""
     kept = requests[:limit]
     known = {(r.host, r.frame_depth > 0) for r in kept}
@@ -409,16 +409,16 @@ async def observe_in_context(context, url: str, settings: Settings = DEFAULTS) -
     unanswered: dict[Any, int] = {}
     # Failures that claim nothing was sent, judged at the end: the wire's events and the page's
     # arrive on different sessions, in no fixed order.
-    refusals: list[tuple[Any, int, bool]] = []
-    complete = 0  # outcomes known in full: a failure at once, an answer once its address has arrived
-    in_time: set[int] = set()  # failures that came while fewer than the limit were complete
+    refusals: list[tuple[Any, int]] = []
+    attempts: set[int] = set()  # failures that are not the browser's own refusal
     # Behind the guard or the proxy a request is held before it leaves, and the refusal of a
     # redirect's target is reported against the host that answered: there, and wherever the wire was
     # not seen, every failure stays a contact. That can name a host that received nothing and never
     # hides one.
     wire: Wire | None = None
     wire_failure = ""
-    if not is_guarded(context):
+    guarded = is_guarded(context)
+    if not guarded:
         try:
             wire = await Wire().attach(context, page)
         except Exception as exc:
@@ -491,7 +491,6 @@ async def observe_in_context(context, url: str, settings: Settings = DEFAULTS) -
         return entry
 
     async def on_response(resp: Response) -> None:
-        nonlocal complete
         try:
             # Recorded before anything is awaited. The address takes a round trip to the browser, and
             # on a busy page the answer came after hundreds of later requests: the record then fell
@@ -526,25 +525,21 @@ async def observe_in_context(context, url: str, settings: Settings = DEFAULTS) -
                     listener_failures.append(f"server_addr: {type(exc).__name__}")
             if recorded is not None:
                 recorded.peer_ip = peer
-                complete += 1
         except Exception as exc:  # pragma: no cover (losing one entry beats losing the visit)
             listener_failures.append(f"response_listener: {type(exc).__name__}")
 
     def on_request_failed(req: Any) -> None:
-        nonlocal complete
         # A failed request still proves the browser *tried* to contact the host,
         # and belongs in the evidence. One the browser refused to send does not.
         try:
             unanswered.pop(req, None)
-            early = complete < settings.max_subresources
-            complete += 1
             if req.failure in NEVER_SENT and wire is not None:
-                refusals.append((req, _elapsed(), early))
+                refusals.append((req, _elapsed()))
                 return
             depth, frame_url = _frame_origin(req)
             entry = _record(req.url, req.method, req.resource_type, None, None, True, None, depth, frame_url)
-            if early:
-                in_time.add(id(entry))
+            if req.failure not in NEVER_SENT:
+                attempts.add(id(entry))
         except Exception as exc:
             listener_failures.append(f"requestfailed_listener: {type(exc).__name__}")
 
@@ -710,16 +705,14 @@ async def observe_in_context(context, url: str, settings: Settings = DEFAULTS) -
                 listener_failures.append(f"wire: {type(exc).__name__}")
             kept: list[Request] = []
             unfinished: list[Request] = []
-            for req, at, early in refusals:
+            for req, at in refusals:
                 try:
                     if wire.never_left(req.url):
                         entry = {"url": req.url, "reason": req.failure}
                         if entry not in refused and len(refused) < settings.max_subresources:
                             refused.append(entry)
                     else:
-                        entry = _record(req.url, req.method, req.resource_type, None, None, True, None, *_frame_origin(req), at, kept)
-                        if early:
-                            in_time.add(id(entry))
+                        _record(req.url, req.method, req.resource_type, None, None, True, None, *_frame_origin(req), at, kept)
                 except Exception as exc:  # one odd request must not cost the others
                     listener_failures.append(f"refused: {type(exc).__name__}")
             for req, at in unanswered.items():
@@ -736,7 +729,9 @@ async def observe_in_context(context, url: str, settings: Settings = DEFAULTS) -
             for r in _capped(
                 ordered,
                 settings.max_subresources,
-                lambda r: not r.failed or id(r) in in_time or (wire is not None and wire.left(r.url)),
+                lambda r: not r.failed
+                or (wire is not None and wire.left(r.url))
+                or (not guarded and id(r) in attempts and (wire is None or not wire.never_left(r.url))),
             )
         ]
 

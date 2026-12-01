@@ -184,7 +184,7 @@ QUEUED = {
 }
 
 
-async def _observe_named(url: str):
+async def _observe_named(url: str, settings=QUICK):
     """Observe with every `.test` name on this machine, and what had arrived when the visit ended."""
     from playwright.async_api import async_playwright
 
@@ -193,7 +193,7 @@ async def _observe_named(url: str):
     async with async_playwright() as pw:
         browser = await launch_browser(pw, args=["--host-resolver-rules=MAP *.test 127.0.0.1"])
         try:
-            return await observe_url(browser, url, QUICK), list(ARRIVED)
+            return await observe_url(browser, url, settings), list(ARRIVED)
         finally:
             await browser.close()
 
@@ -492,6 +492,96 @@ def test_past_the_limit_a_name_that_does_not_resolve_is_not_a_recipient():
 def test_past_the_limit_a_request_seen_leaving_is_a_recipient_though_it_failed():
     _, third, arrived = _observe(GALLERY + LATE.format("OTHER/slow"), {}, FEW)
     assert arrived == ["/slow"] and [(r.path, r.failed) for r in third] == [("/slow", True)]
+
+
+def test_past_the_limit_the_result_does_not_depend_on_how_slow_an_address_is(monkeypatch):
+    """The rule before this one counted answers whose address had arrived, and named a dead host in
+    some runs and not in others."""
+    from playwright.async_api import Response
+
+    real = Response.server_addr
+
+    async def slow(self):
+        await asyncio.sleep(30)
+        return await real(self)
+
+    monkeypatch.setattr(Response, "server_addr", slow)
+    obs, _, _ = _observe(GALLERY + LATE.format("http://expired.invalid/script"), {}, FEW)
+    assert len(obs.requests) == 8 and not [r for r in obs.requests if r.host == "expired.invalid"]
+
+
+@pytest.mark.parametrize("answer", ["without CORS headers", "connection closed"])
+def test_past_the_limit_a_request_a_worker_passed_on_is_a_recipient_though_it_failed(answer):
+    """The worker sends it, so this session cannot see it leave, and the page only sees a failure."""
+
+    class Handler(BaseHTTPRequestHandler):
+        def log_message(self, *args):
+            pass
+
+        def do_GET(self):  # noqa: N802
+            host, port = self.headers["host"].split(":")[0], self.server.server_port
+            kind, body = "image/png", b"x"
+            if host == "t9.test":
+                ARRIVED.append(self.path)
+                if answer == "connection closed":
+                    self.close_connection = True
+                    return
+            elif self.path == "/sw.js":
+                kind, body = "application/javascript", WORKER.encode()
+            elif self.path == "/":
+                ask = f"setTimeout(() => fetch('http://t9.test:{port}/api').catch(() => 0), 600)"
+                kind, body = "text/html", (
+                    GALLERY + "<script>navigator.serviceWorker.register('/sw.js').then(() => 0);"
+                    f"navigator.serviceWorker.addEventListener('controllerchange', () => {ask})</script>"
+                ).encode()
+            self.send_response(200)
+            self.send_header("content-type", kind)
+            self.send_header("content-length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+    server, port = _serve(Handler)
+    ARRIVED.clear()
+    try:
+        obs, arrived = asyncio.run(_observe_named(f"http://site.localhost:{port}/", FEW))
+    finally:
+        server.shutdown()
+    assert "/api" in arrived, "the premise"
+    assert [r for r in obs.requests if r.host.startswith("t9.test")]
+
+
+def test_past_the_limit_a_failure_in_a_frame_of_another_site_is_a_recipient():
+    """Its process is not seen from here, and the host may well have received the request."""
+    frame = "<script>fetch('http://t9.test:PORT/api').catch(() => 0)</script>"  # received, then refused by CORS
+
+    class Handler(BaseHTTPRequestHandler):
+        def log_message(self, *args):
+            pass
+
+        def do_GET(self):  # noqa: N802
+            host, port = self.headers["host"].split(":")[0], self.server.server_port
+            body, kind = b"x", "image/png"
+            if host == "t9.test":
+                ARRIVED.append(self.path)
+            elif host == "t1.test":
+                body, kind = frame.replace("PORT", str(port)).encode(), "text/html"
+            elif self.path == "/":
+                late = f"<script>setTimeout(() => {{ const f = document.createElement('iframe'); f.src = 'http://t1.test:{port}/frame'; document.body.append(f) }}, 900)</script>"
+                body, kind = (GALLERY + late).encode(), "text/html"
+            self.send_response(200)
+            self.send_header("content-type", kind)
+            self.send_header("content-length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+    server, port = _serve(Handler)
+    ARRIVED.clear()
+    try:
+        obs, arrived = asyncio.run(_observe_named(f"http://site.localhost:{port}/", FEW))
+    finally:
+        server.shutdown()
+    assert arrived == ["/api"], "the premise"
+    assert [r.failed for r in obs.requests if r.host.startswith("t9.test")] == [True]
 
 
 def test_a_recipient_asked_for_after_the_limit_is_in_the_report():
