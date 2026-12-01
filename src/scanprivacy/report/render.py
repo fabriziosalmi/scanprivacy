@@ -499,12 +499,14 @@ def planned_pages(observation: dict[str, Any]) -> list[tuple[dict[str, Any], dic
     """
     pages = observation.get("pages") or []
     requested: dict[str, dict[str, Any]] = {}
-    for page in pages:
+    # The entry last: it has its own row, and a page visited later may carry the address it was typed
+    # under (the entry redirected, and its Home link leads back).
+    for page in pages[1:] + pages[:1]:
         requested.setdefault(page.get("url") or page.get("final_url") or "", page)
     out: list[tuple[dict[str, Any], dict[str, Any] | None]] = []
     for index, planned in enumerate(observation.get("page_plan") or []):
         page = requested.get(planned["url"])
-        if index == 0 and pages and planned.get("kind") == "entry":
+        if index == 0 and pages:
             page = pages[0]
         out.append((planned, page))
     return out

@@ -120,3 +120,42 @@ def test_a_page_that_only_ends_on_a_planned_address_is_not_that_page():
             (("https://x.it/", "entry"), ("https://x.it/h", "other"), ("https://x.it/a", "other"), ("https://x.it/b", "other"))]
     pairs = planned_pages({"pages": [entry, home, a], "page_plan": plan})
     assert [page for _, page in pairs] == [entry, home, a, None]
+
+
+def test_the_entry_does_not_take_the_row_of_a_later_visit_to_the_address_that_was_typed():
+    """`/` redirects to `/it/`, whose Home link leads back to `/`, which then answers 503."""
+    visits = []
+
+    class Handler(BaseHTTPRequestHandler):
+        def log_message(self, *args):
+            pass
+
+        def do_GET(self):  # noqa: N802
+            body, status = b"x", 200
+            if self.path == "/":
+                visits.append(1)
+                if len(visits) == 1:
+                    self.send_response(302)
+                    self.send_header("location", "/it/")
+                    self.send_header("content-length", "0")
+                    return self.end_headers()
+                body, status = b"<p>busy", 503
+            elif self.path == "/it/":
+                body = b"<title>x</title><a href='/'>Home</a><img src='/1.png'><img src='/2.png'>"
+            self.send_response(status)
+            self.send_header("content-type", "text/html")
+            self.send_header("content-length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+    server = HTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    settings = replace(DEFAULTS, max_pages=3, wait_after_load_ms=800)
+    try:
+        scanned = asyncio.run(scan(f"http://127.0.0.1:{server.server_port}/", settings, read_documents=False))
+    finally:
+        server.shutdown()
+    entry, again = scanned.observation["pages"]
+    assert (entry["url"], again["status"]) == (again["url"], 503), "the premise: one address, two visits"
+    rows = list(_markdown_rows(scanned).values())
+    assert rows == [(str(p["status"]), str(len(p["requests"]))) for p in (entry, again)]
