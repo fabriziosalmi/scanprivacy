@@ -111,8 +111,8 @@ enum:
     visitor_id: visitor identifier
 
 report:
-  kicker: scanprivacy (technical report
-  title: Privacy assessment) {domain}
+  kicker: scanprivacy · technical report
+  title: "Privacy assessment: {domain}"
   document_title: "Privacy assessment: {domain}"
   description: >
     Passive privacy conformance assessment of {domain}: findings, full evidence
@@ -174,7 +174,7 @@ report:
     control_mapping: Control mapping
     evidence: Evidence observed
     verification: How to check this yourself
-    remediation: "Remediation: {effort} effort"
+    remediation: "Remediation ({effort} effort)"
     alternatives: Alternatives
     page_title: Page title
     platform: Platform detected
@@ -238,7 +238,7 @@ report:
     requests_entry_only: >
       The table below lists the requests of the entry page ({url}); the other pages are counted in the table above and detailed in the attached JSON.
     pages: >
-      Pages are chosen deterministically (one per kind, then a leaf page, then the main navigation) so two scans of the same site remain comparable. Links are followed from the entry page only: a conformance check is not a crawl.
+      Pages are chosen deterministically (one per kind, then a leaf page, then the main navigation), so two scans of the same site remain comparable. Links are followed from the entry page only: a conformance check is not a crawl.
     severity_priority: >
       <strong>Severity</strong> is how much the finding weighs in legal terms.
       <strong>Priority</strong> is the order in which to deal with it: severity
@@ -274,7 +274,7 @@ report:
       digests identify the rules and knowledge base that were applied: same
       digests and same target means the same analysis was applied. The evidence
       digest ties the report to the observation attached to it; it is not stable
-      across runs, because sites change: which is exactly what makes it possible
+      across runs, because sites change, which is exactly what makes it possible
       to prove that they did.
     quick_wins: >
       <strong>{n} low-effort fixes on high or critical findings.</strong> These
@@ -336,12 +336,12 @@ report:
         at most {n} pages of the same site, chosen deterministically, one page
         load per second per host
     method: only the public page indicated is loaded, with a headless browser
-    interaction: "none: no clicks, no form submissions, no authentication"
+    interaction: none (no clicks, no form submissions, no authentication)
     consent: >
       no choice is expressed: what the site does to a visitor who has not yet
       decided is what gets observed
     extra_requests: only the legal documents linked from the page, one per kind
-    intrusive_tests: "none: no fuzzing, no enumeration, no access to restricted areas"
+    intrusive_tests: none (no fuzzing, no enumeration, no access to restricted areas)
     robots: honoured for every URL the engine requests
     user_agent: "{ua}"
 
@@ -440,7 +440,7 @@ verification:
       Load {url}: observe whether a choice mechanism appears and, at the same
       time, which cookies and storage keys are already present before any choice.
     - >
-      In the console: `typeof window.__tcfapi`: if it returns `undefined`, the
+      In the console: `typeof window.__tcfapi`. If it returns `undefined`, the
       standard consent API is not exposed.
   ai:
     - "Open {url} and look for a visible notice about the automated nature of the component."
@@ -538,9 +538,9 @@ verdict:
   conformant_note: No finding of critical or high severity on the page observed.
   not_conformant_note: There are findings that require action before the site can be considered conformant.
   inconclusive_note: "The site was not loaded: this outcome is not a favourable one."
-  inconclusive_blocking: "observation failed: no finding can be ruled out"
+  inconclusive_blocking: observation failed; no finding can be ruled out
   rule_error_note: "Some rules could not be evaluated, so this outcome is not a favourable one."
-  rule_error_blocking: "a rule could not be evaluated: the findings below may be incomplete"
+  rule_error_blocking: "a rule could not be evaluated; the findings below may be incomplete"
   robots_skip: the site's robots.txt does not allow the declared user agent to read this URL
 
 cli:
@@ -772,7 +772,7 @@ art13:
   recipients: Recipients or categories of recipients (Art. 13(1)(e))
   transfers: Transfers to third countries (Art. 13(1)(f))
   retention: Retention period (Art. 13(2)(a))
-  rights: "Rights of the data subject (Art. 13(2)(b): Arts. 15-22)"
+  rights: Rights of the data subject (Art. 13(2)(b); Arts. 15-22)
   complaint: Right to lodge a complaint with the supervisory authority (Art. 13(2)(d))
   profiling: Automated decision-making and profiling (Art. 13(2)(f))
   last_updated: Date the document was last updated
@@ -861,8 +861,8 @@ consent_pass:
       do nothing, which from outside the page is indistinguishable from a site
       that ignored the refusal. Findings from this pass are stated as
       indications rather than as facts.
-  title: Refusal pass ({domain}
-  document_title: "Refusal pass) {domain}"
+  title: "Refusal pass: {domain}"
+  document_title: "Refusal pass: {domain}"
   description: >
     What {domain} does after the visitor refuses consent, measured through the
     refusal path the consent platform's own vendor documents.
@@ -972,7 +972,7 @@ dpia:
     knowledge base holds an equivalent, it is listed: the cheapest transfer
     impact assessment is the transfer you do not make.
   met: Met on the observable surface
-  not_assessable: "Not assessable from outside: to be answered by the controller"
+  not_assessable: Not assessable from outside, to be answered by the controller
   threshold: Two or more criteria met usually calls for an assessment.
   labels:
     criterion: Criterion

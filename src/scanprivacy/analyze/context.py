@@ -2,7 +2,7 @@
 
 The observation layer records what happened. This layer turns it into legal
 facts: who the third parties are, which of them the notice declares, which
-cookies are tracking cookies, which Art. 13 elements are missing: and nothing
+cookies are tracking cookies, which Art. 13 elements are missing, and nothing
 else. Rules see only this, and only through predicates.
 """
 
@@ -164,7 +164,7 @@ class FormFact:
         Field names are not stable: a CSRF token is a fresh hex string on every
         load, and anti-spam honeypots rotate their name from a word list. On the
         pilot site that produced five findings for one login form, each with a
-        different id: which would also have meant five new SARIF alerts on
+        different id, which would also have meant five new SARIF alerts on
         every scan. The type profile is stable and still distinguishes a login
         form from a search box.
         """
@@ -307,7 +307,7 @@ class Context:
 
         A meta element is a weaker instrument than a header: it cannot carry
         `frame-ancestors` or `report-uri`, and it applies only from the point
-        the parser reaches it: but it is a real policy, and on hosting that
+        the parser reaches it, but it is a real policy, and on hosting that
         forbids custom headers it is the only one available.
         """
         header = self.header("content-security-policy")

@@ -99,7 +99,7 @@ def _rank(path: Path, root: Path) -> int:
 
 # A line that *includes* a third party looks different from a line that merely
 # names it: an allowlist, a CSP header, a comment, a knowledge base. Both are
-# useful to a developer, but only the first is the cause: and saying which is
+# useful to a developer, but only the first is the cause, and saying which is
 # which is the difference between a precise tool and a plausible one.
 INCLUSION = re.compile(
     r"<\s*(script|link|iframe|img|source|embed|object)\b|"
@@ -113,7 +113,7 @@ INCLUSION = re.compile(
 
 @dataclass(frozen=True, slots=True)
 class SourceAnchor:
-    path: str  # repository-relative, POSIX separators: SARIF wants that
+    path: str  # repository-relative, POSIX separators; SARIF wants that
     line: int
     snippet: str
     token: str

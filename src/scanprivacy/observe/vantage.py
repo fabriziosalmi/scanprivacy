@@ -3,7 +3,7 @@
 A site does not behave the same towards every observer. Consent banners are
 geo-gated, CDNs answer from different edges, some hosts serve nothing outside
 their market. Two honest scans of one site can disagree for a reason that has
-nothing to do with the site: and without this field the disagreement reads as
+nothing to do with the site, and without this field the disagreement reads as
 a change on the site, or as an error in one of the two reports.
 
 Three states, and the record always carries one of them:

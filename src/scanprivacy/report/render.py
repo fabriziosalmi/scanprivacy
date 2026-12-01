@@ -1,7 +1,7 @@
 """Turning facts into sentences, in one language, in one place.
 
-Everything upstream of this module is language-neutral. Everything downstream:
-Markdown, PDF, the API's human-readable views: consumes what this module
+Everything upstream of this module is language-neutral. Everything downstream
+(Markdown, PDF, the API's human-readable views) consumes what this module
 produces. That is what makes "the same scan in five languages" a rendering
 option rather than a re-observation, and it is the only reason the digests in
 the reproducibility record stay meaningful across translations.
@@ -105,7 +105,7 @@ def render_remediation(remediation: RemediationRef | None, t: Translator) -> Ren
             steps.append(f"{remediation.params.get('platform_name')}: {hint}")
 
     # Prepended, not appended. Where the hosting makes the ordinary fix
-    # impossible, that is the first thing the reader needs: after three steps
+    # impossible, that is the first thing the reader needs; after three steps
     # about a setting their platform does not have, they have already gone
     # looking for it.
     constraint_key = remediation.params.get("platform_constraint_key")
@@ -135,7 +135,7 @@ def posture_rows(
     One implementation for the scan report, the PDF and the fleet summary,
     because it had been written three times and was wrong three times in the
     same ways. The label was derived from the key (`report.posture.
-    extra_requests` printed as "extra requests") so an Italian report described
+    extra_requests` printed as "extra requests"), so an Italian report described
     its own method in English. The sentence was resolved with no parameters, so
     the page budget read "at most {n} pages". And a one-page scan said "1
     pages", which is what `Translator.plural` exists to prevent.
