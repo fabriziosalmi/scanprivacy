@@ -255,7 +255,7 @@
       </details>
       <details>
         <summary>If the grade is good, am I compliant?</summary>
-        <p>Not necessarily. The grade covers what could be seen from outside, on the pages visited, at that moment. It does not see your contracts, your internal procedures or what happens after a visitor accepts.</p>
+        <p>Not necessarily. The grade covers what could be seen from outside, on the pages visited, at that moment. It does not see your contracts, your internal procedures or what happens once a visitor clicks or accepts something.</p>
       </details>
       <details>
         <summary>Can it be wrong?</summary>
@@ -405,6 +405,7 @@ knowledge unchanged: yes</code></pre>
         <ul class="plain-list">
           <li>It observes once by default, from one place. A single visit is a photograph: two loads of the same page can differ, so <code>--repeat N</code> measures stability across loads and <code>diff</code> shows variance instead of hiding it.</li>
           <li>The default pass expresses no consent, so what a site does after acceptance is not verified. The refusal pass covers refusal only, for the consent platforms it knows.</li>
+          <li>What a page does only when the visitor acts is not observed: microphone, camera, location, clipboard and requests made after a click.</li>
           <li>A scan covers one deployment. Sibling hosts the entry page links to are listed in the page plan and not followed.</li>
           <li>Text-based checks, such as the Art. 13 elements of a privacy notice, can miss an unusual wording, which is why those findings carry lower confidence.</li>
           <li>It is not legal advice and not a certification.</li>
