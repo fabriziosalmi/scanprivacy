@@ -4,6 +4,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 
 ## [Unreleased]
 
+- A request that was announced and never left the browser is no longer listed as a contact, as the browser's network stack reports it: one refused by the page's Content-Security-Policy or as mixed content (kept in the evidence under `refused_requests`), one queued for the whole visit on a slow page. A page whose policy blocked a third-party script was reported as contacting that company. Requests that left and got no answer are now listed: still in flight when the visit ends, or answered with a redirect the browser refused. On a page with more than 400 requests, a host first reached after the limit is no longer left out. A blocked or failed request is still listed where the browser cannot tell whether it left: in the HTTP API, in frames of another site, on pages with a worker or a popup, on pages that move the visitor to another, and for a host the page preconnects to. What a page sends when it is closed is not observed.
+
 ## [0.1.7]
 
 - A host the privacy notice names by its address is declared: `PM-DIS-01` no longer fires for a service the catalogue does not know when the notice writes its address ("an instance run by the publisher at umami.example.net"). Only the privacy or cookie notice counts, every observed host has to be written (or its bare domain), and a sentence that denies the host does not count.

@@ -8,17 +8,20 @@ has not yet expressed anything.
 
 from __future__ import annotations
 
+import asyncio
 import re
 import time
 from html.parser import HTMLParser
-from dataclasses import asdict, dataclass, field
+from collections.abc import Callable
+from dataclasses import asdict, dataclass, field, replace
 from typing import Any
 from urllib.parse import urljoin, urlsplit
 
 from playwright.async_api import Browser, Page, Response, async_playwright
 
 from ..config import DEFAULTS, UA, Settings
-from .guard import RequestGuard, blocked_requests, egress_of
+from .guard import RequestGuard, blocked_requests, egress_of, is_guarded
+from .wire import Wire, host_of
 
 # Link text / href patterns for the documents that carry legal obligations.
 # Italian first (primary market), then EN/DE/FR/ES so the engine generalises.
@@ -131,6 +134,49 @@ class BrowserUnavailable(RuntimeError):
     twenty-line traceback ending in someone else's error class. The remedy is
     one line; the message has to be one line too.
     """
+
+
+# Why Chromium reports a request it refused to send: the page's own Content-Security-Policy, or
+# mixed-content blocking. Other failures stay evidence: with a refused answer (CORS,
+# X-Frame-Options, frame-ancestors) or a network error the browser did try.
+NEVER_SENT = frozenset({"csp", "mixed-content"})
+
+
+def _capped(requests: list[Request], limit: int, recipient: Callable[[Request], bool]) -> list[Request]:
+    """The first `limit` requests, and after them the first of every other host that is a recipient: a
+    page that asks for many files must not push one out of the report. What failed after the limit is
+    not one, unless it left or that cannot be told. Nothing here depends on timing. A host reached by the page and by a document it embeds
+    counts as two, because the report treats them differently. Bounded at twice the limit."""
+    kept = requests[:limit]
+    known = {(r.host, r.frame_depth > 0) for r in kept}
+    for request in requests[limit:]:
+        key = (request.host, request.frame_depth > 0)
+        if key not in known and len(kept) < 2 * limit and recipient(request):
+            known.add(key)
+            kept.append(request)
+    return kept
+
+
+_LINK_HEADER_MAX = 8192
+_JUDGE_TIMEOUT_S = 15.0
+
+
+async def _preconnected(page: Page, obs: Observation) -> list[str]:
+    """Addresses the page asks the browser to connect to ahead of use. No policy applies to that, and
+    the connection alone gives the host the visitor's address."""
+    header = obs.response_headers.get("link", "")[:_LINK_HEADER_MAX]
+    found = [part[part.find("<") + 1 : part.find(">")] for part in header.split(",") if "preconnect" in part.lower() and "<" in part]
+    try:
+        found += await page.evaluate("() => [...document.querySelectorAll('link[rel~=\"preconnect\" i]')].map(l => l.href)")
+    except Exception as exc:
+        obs.probe_failed("preconnect", exc)
+    out = []
+    for address in found:
+        try:
+            out.append(urljoin(obs.final_url, address))
+        except ValueError:  # a template nobody filled in: the browser connects to nothing for it
+            continue
+    return out
 
 
 async def launch_browser(playwright, **kwargs):
@@ -263,6 +309,9 @@ class Observation:
     ai_markers: list[str] = field(default_factory=list)
     html_len: int = 0
     html: str = field(default="", repr=False)
+    refused_requests: list[dict[str, str]] = field(default_factory=list)
+    """Requests the page asks for and the browser never sends, with the reason (`csp`,
+    `mixed-content`). Kept as evidence, and not counted as contacts."""
     blocked_requests: list[dict[str, str]] = field(default_factory=list)
     """Requests the context refused to send because their host did not resolve to
     public addresses only. Empty unless `Settings.guard_requests` is on."""
@@ -376,12 +425,33 @@ async def observe_in_context(context, url: str, settings: Settings = DEFAULTS) -
     page: Page = await context.new_page()
 
     requests: list[Request] = []
+    refused: list[dict[str, str]] = []
+    # Requests with no outcome yet, and when they were announced. One that ends the visit without
+    # an outcome may have been sent: still in flight, or answered with a redirect whose target the
+    # browser refused (Chromium reports the refusal of the target only). The wire says which.
+    unanswered: dict[Any, int] = {}
+    # Failures that claim nothing was sent, judged at the end: the wire's events and the page's
+    # arrive on different sessions, in no fixed order.
+    refusals: list[tuple[Any, int]] = []
+    attempts: set[int] = set()  # failures that are not the browser's own refusal
+    # Behind the guard or the proxy a request is held before it leaves, and the refusal of a
+    # redirect's target is reported against the host that answered: there, and wherever the wire was
+    # not seen, every failure stays a contact. That can name a host that received nothing and never
+    # hides one.
+    wire: Wire | None = None
+    wire_failure = ""
+    guarded = is_guarded(context)
+    if not guarded:
+        try:
+            wire = await Wire().attach(context, page)
+        except Exception as exc:
+            wire_failure = f"wire: {type(exc).__name__}"
     t0 = time.monotonic()
 
     # Declared before the recorders that append to it: losing one entry beats
     # losing the visit, but a lost entry is a third party that will not appear
     # in the inventory, and that has to be visible somewhere.
-    listener_failures: list[str] = []
+    listener_failures: list[str] = [wire_failure] if wire_failure else []
 
     def _frame_origin(request: Any) -> tuple[int, str | None]:
         """How deep inside embedded documents this request was made, and which
@@ -407,6 +477,9 @@ async def observe_in_context(context, url: str, settings: Settings = DEFAULTS) -
             listener_failures.append(f"frame_attribution: {type(exc).__name__}")
             return 0, None
 
+    def _elapsed() -> int:
+        return int((time.monotonic() - t0) * _MS_PER_SECOND)
+
     def _record(
         url_: str,
         method: str,
@@ -417,29 +490,47 @@ async def observe_in_context(context, url: str, settings: Settings = DEFAULTS) -
         peer: str | None = None,
         frame_depth: int = 0,
         frame_url: str | None = None,
-    ) -> None:
+        t_ms: int | None = None,
+        into: list[Request] | None = None,
+    ) -> Request | None:
         parts = urlsplit(url_)
         if parts.scheme not in ("http", "https"):
-            return
-        requests.append(
-            Request(
-                url=url_,
-                host=parts.netloc.lower(),
-                method=method,
-                path=parts.path,
-                status=status,
-                content_type=ctype,
-                resource_type=rtype,
-                failed=failed,
-                peer_ip=peer,
-                t_ms=int((time.monotonic() - t0) * _MS_PER_SECOND),
-                frame_depth=frame_depth,
-                frame_url=frame_url,
-            )
+            return None
+        entry = Request(
+            url=url_,
+            host=parts.netloc.lower(),
+            method=method,
+            path=parts.path,
+            status=status,
+            content_type=ctype,
+            resource_type=rtype,
+            failed=failed,
+            peer_ip=peer,
+            t_ms=_elapsed() if t_ms is None else t_ms,
+            frame_depth=frame_depth,
+            frame_url=frame_url,
         )
+        (requests if into is None else into).append(entry)
+        return entry
 
     async def on_response(resp: Response) -> None:
         try:
+            # Recorded before anything is awaited. The address takes a round trip to the browser, and
+            # on a busy page the answer came after hundreds of later requests: the record then fell
+            # past the limit on them, and a recipient that had answered was left out of the report.
+            depth, frame_url = _frame_origin(resp.request)
+            recorded = _record(
+                resp.url,
+                resp.request.method,
+                resp.request.resource_type,
+                resp.status,
+                resp.headers.get("content-type"),
+                False,
+                None,
+                depth,
+                frame_url,
+            )
+            unanswered.pop(resp.request, None)
             try:
                 egress = egress_of(page.context)
                 if egress is not None:
@@ -455,31 +546,76 @@ async def observe_in_context(context, url: str, settings: Settings = DEFAULTS) -
                 peer = None
                 if "server_addr" not in " ".join(listener_failures):
                     listener_failures.append(f"server_addr: {type(exc).__name__}")
-            depth, frame_url = _frame_origin(resp.request)
-            _record(
-                resp.url,
-                resp.request.method,
-                resp.request.resource_type,
-                resp.status,
-                resp.headers.get("content-type"),
-                False,
-                peer,
-                depth,
-                frame_url,
-            )
+            if recorded is not None:
+                recorded.peer_ip = peer
         except Exception as exc:  # pragma: no cover (losing one entry beats losing the visit)
             listener_failures.append(f"response_listener: {type(exc).__name__}")
 
     def on_request_failed(req: Any) -> None:
-        # A blocked or failed request still proves the page *tried* to contact
-        # the host; legally that is an attempted transfer, and it belongs in
-        # the evidence.
+        # A failed request still proves the browser *tried* to contact the host,
+        # and belongs in the evidence. One the browser refused to send does not.
         try:
+            unanswered.pop(req, None)
+            if req.failure in NEVER_SENT and wire is not None:
+                refusals.append((req, _elapsed()))
+                return
             depth, frame_url = _frame_origin(req)
-            _record(req.url, req.method, req.resource_type, None, None, True, None, depth, frame_url)
+            entry = _record(req.url, req.method, req.resource_type, None, None, True, None, depth, frame_url)
+            if req.failure not in NEVER_SENT:
+                attempts.add(id(entry))
         except Exception as exc:
             listener_failures.append(f"requestfailed_listener: {type(exc).__name__}")
 
+    async def _judged(wire: Wire) -> list[Request]:
+        """The contacts, with what the wire says about the requests that had no answer."""
+        # before settling: from there to the end nothing may be awaited, or events could come in between
+        ahead = await _preconnected(page, obs)
+        try:
+            await wire.settle()
+        except Exception as exc:
+            listener_failures.append(f"wire: {type(exc).__name__}")
+        kept: list[Request] = []
+        unfinished: list[Request] = []
+        # A worker of the page, or a frame of another site, may be asking the host that was refused
+        # here, and its requests leave unseen: one still open means that this cannot be told.
+        pending: set[str] = set()
+        for asking in [*unanswered, *sockets, *ahead]:
+            try:
+                pending.add(host_of(asking if isinstance(asking, str) else asking.url))
+            except Exception as exc:  # one odd request must not cost the others
+                listener_failures.append(f"pending: {type(exc).__name__}")
+        for req, at in refusals:
+            try:
+                if wire.refusal_stands(req.url) and host_of(req.url) not in pending:
+                    entry = {"url": req.url, "reason": req.failure}
+                    if entry not in refused and len(refused) < settings.max_subresources:
+                        refused.append(entry)
+                else:
+                    _record(req.url, req.method, req.resource_type, None, None, True, None, *_frame_origin(req), at, kept)
+            except Exception as exc:  # one odd request must not cost the others
+                listener_failures.append(f"refused: {type(exc).__name__}")
+        for req, at in unanswered.items():
+            try:
+                if wire.left(req.url):
+                    _record(req.url, req.method, req.resource_type, None, None, True, None, *_frame_origin(req), at, unfinished)
+            except Exception as exc:
+                listener_failures.append(f"unanswered: {type(exc).__name__}")
+        # Refusals return to the place they happened at, and what was found besides comes last.
+        return sorted([*requests, *kept], key=lambda r: r.t_ms or 0) + unfinished
+
+    def _recipient(r: Request) -> bool:
+        try:
+            if not r.failed or (wire is not None and wire.left(r.url)):
+                return True
+            return not guarded and id(r) in attempts and (wire is None or not wire.never_left(r.url))
+        except Exception as exc:  # an address that cannot be read is not shown to be harmless
+            listener_failures.append(f"recipient: {type(exc).__name__}")
+            return True
+
+    page.on("request", lambda req: unanswered.setdefault(req, _elapsed()))
+    # sockets are not requests; the page reports those of its frames and workers too
+    sockets: list[str] = []
+    page.on("websocket", lambda socket: sockets.append(socket.url))
     page.on("response", on_response)
     page.on("requestfailed", on_request_failed)
 
@@ -633,12 +769,31 @@ async def observe_in_context(context, url: str, settings: Settings = DEFAULTS) -
             obs.probe_failed("iframes", exc)
 
         obs.links = all_links
-        obs.requests = requests[: settings.max_subresources]
+        ordered = requests
+        if wire is not None:
+            try:
+                ordered = await asyncio.wait_for(_judged(wire), _JUDGE_TIMEOUT_S)
+            except Exception as exc:
+                # Whatever went wrong here, the requests that were seen are the evidence: what was set
+                # aside goes back among them, and the report is the one without the wire.
+                listener_failures.append(f"judged: {type(exc).__name__}")
+                refused.clear()
+                for req, at in refusals:
+                    try:
+                        _record(req.url, req.method, req.resource_type, None, None, True, None, *_frame_origin(req), at)
+                    except Exception as odd:
+                        listener_failures.append(f"refused: {type(odd).__name__}")
+        # copies: an address still on its way must not change evidence that has been read
+        obs.requests = [
+            replace(r)
+            for r in _capped(ordered, settings.max_subresources, _recipient)
+        ]
 
     except Exception as e:
         obs.error = f"{type(e).__name__}: {e}"
     finally:
         obs.probe_failures.extend(listener_failures)
+        obs.refused_requests = refused
         await page.close()
     obs.blocked_requests = blocked_requests(page.context)
     return obs
@@ -657,6 +812,7 @@ def obs_to_dict(obs: Observation, include_html: bool = False) -> dict[str, Any]:
     d = asdict(obs)
     if not include_html:
         d.pop("html", None)
-    if not d.get("blocked_requests"):
-        d.pop("blocked_requests", None)  # keeps the evidence shape of every unguarded scan
+    for key in ("blocked_requests", "refused_requests"):
+        if not d.get(key):
+            d.pop(key, None)  # keeps the evidence shape of a scan with nothing to record there
     return d

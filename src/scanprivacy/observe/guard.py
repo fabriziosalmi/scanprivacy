@@ -87,6 +87,11 @@ def egress_of(context):
     return getattr(context, "_scanprivacy_egress", None)
 
 
+def is_guarded(context) -> bool:
+    """Whether requests are held here, or by the proxy, before they leave."""
+    return egress_of(context) is not None or getattr(context, "_scanprivacy_guard", None) is not None
+
+
 def blocked_requests(context) -> list[dict[str, str]]:
     guard = getattr(context, "_scanprivacy_guard", None)
     return list(guard.blocked) if guard else []

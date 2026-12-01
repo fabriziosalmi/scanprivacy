@@ -525,7 +525,7 @@ record:
     scan_budget_s: per-scan budget (s)
     robots_respected: robots.txt honoured
     max_documents: maximum documents read
-    max_requests_recorded: maximum requests recorded
+    max_requests_recorded: maximum requests recorded, besides the first of each further host
   engine:
     engine: engine
     python: python
