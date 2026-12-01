@@ -388,6 +388,10 @@ async def observe_in_context(context, url: str, settings: Settings = DEFAULTS) -
 
     requests: list[Request] = []
     refused: list[dict[str, str]] = []
+    # Requests with no outcome yet, and when they left. One that never gets an outcome was still
+    # sent: either it is in flight when the visit ends, or it was answered with a redirect whose
+    # target the browser refused, and Chromium reports the refusal of the target only.
+    unanswered: dict[Any, int] = {}
     t0 = time.monotonic()
 
     # Declared before the recorders that append to it: losing one entry beats
@@ -419,6 +423,9 @@ async def observe_in_context(context, url: str, settings: Settings = DEFAULTS) -
             listener_failures.append(f"frame_attribution: {type(exc).__name__}")
             return 0, None
 
+    def _elapsed() -> int:
+        return int((time.monotonic() - t0) * _MS_PER_SECOND)
+
     def _record(
         url_: str,
         method: str,
@@ -429,6 +436,7 @@ async def observe_in_context(context, url: str, settings: Settings = DEFAULTS) -
         peer: str | None = None,
         frame_depth: int = 0,
         frame_url: str | None = None,
+        t_ms: int | None = None,
     ) -> None:
         parts = urlsplit(url_)
         if parts.scheme not in ("http", "https"):
@@ -444,7 +452,7 @@ async def observe_in_context(context, url: str, settings: Settings = DEFAULTS) -
                 resource_type=rtype,
                 failed=failed,
                 peer_ip=peer,
-                t_ms=int((time.monotonic() - t0) * _MS_PER_SECOND),
+                t_ms=_elapsed() if t_ms is None else t_ms,
                 frame_depth=frame_depth,
                 frame_url=frame_url,
             )
@@ -479,6 +487,7 @@ async def observe_in_context(context, url: str, settings: Settings = DEFAULTS) -
                 depth,
                 frame_url,
             )
+            unanswered.pop(resp.request, None)
         except Exception as exc:  # pragma: no cover (losing one entry beats losing the visit)
             listener_failures.append(f"response_listener: {type(exc).__name__}")
 
@@ -486,6 +495,7 @@ async def observe_in_context(context, url: str, settings: Settings = DEFAULTS) -
         # A failed request still proves the browser *tried* to contact the host,
         # and belongs in the evidence. One the browser refused to send does not.
         try:
+            unanswered.pop(req, None)
             if req.failure in NEVER_SENT:
                 entry = {"url": req.url, "reason": req.failure}
                 if entry not in refused and len(refused) < settings.max_subresources:
@@ -496,6 +506,7 @@ async def observe_in_context(context, url: str, settings: Settings = DEFAULTS) -
         except Exception as exc:
             listener_failures.append(f"requestfailed_listener: {type(exc).__name__}")
 
+    page.on("request", lambda req: unanswered.setdefault(req, _elapsed()))
     page.on("response", on_response)
     page.on("requestfailed", on_request_failed)
 
@@ -649,6 +660,10 @@ async def observe_in_context(context, url: str, settings: Settings = DEFAULTS) -
             obs.probe_failed("iframes", exc)
 
         obs.links = all_links
+        if unanswered:
+            for req, left_at in list(unanswered.items()):
+                _record(req.url, req.method, req.resource_type, None, None, True, None, *_frame_origin(req), left_at)
+            requests.sort(key=lambda r: r.t_ms or 0)  # so the cap below does not drop them first
         obs.requests = requests[: settings.max_subresources]
 
     except Exception as e:
