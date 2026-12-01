@@ -102,6 +102,20 @@ NOT_CAUGHT = [
     ("recipients", "Images are served by the same host."),
     ("recipients", "I font sono ospitati su questo dominio."),
     ("purposes", "We are happy to serve our community."),
+    ("recipients", "This policy does not cover links to websites that are hosted by other organisations."),
+    ("recipients", "La presente informativa non si applica ai siti raggiungibili tramite link e ospitati da terzi."),
+    ("recipients", "Questa informativa non riguarda le pagine ospitate da altri siti."),
+    ("recipients", "This hosted by the way is great."),
+    ("recipients", "Open source software served by a CDN."),
+    ("recipients", "Our annual conference is hosted by the University of Genoa."),
+    ("recipients", "Il sito è ospitato da noi."),
+    ("recipients", "Il sito è ospitato su un nostro server."),
+    ("recipients", "The site is hosted by my own server."),
+    ("purposes", "The outage was caused only to a few users."),
+    ("purposes", "This logo may be used only to link to our home page."),
+    ("purposes", "Il materiale può essere usato solo per uso personale."),
+    ("purposes", "They cannot be used only to identify you."),
+    ("purposes", "We aim to serve the site visitors with passion."),
 ]
 
 
