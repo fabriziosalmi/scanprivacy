@@ -43,6 +43,9 @@ LINKEDIN = "https://www.linkedin.com/in/fabriziosalmi"
 PRIVACY_NOTICE = "https://fabriziosalmi.github.io/privacy"
 FONTS = ROOT / "src" / "scanprivacy" / "report" / "templates" / "fonts"
 EMAIL_ENV = "SCANPRIVACY_SITE_EMAIL"
+# The publisher's VAT number, for the footer. From the environment, so that a copy of this site does
+# not carry it.
+VAT_ENV = "SCANPRIVACY_SITE_VAT"
 
 DOC_ORDER = ["index", "quickstart", "api", "deploy", "rules", "platforms", "art13-measurement", "repeat-measurement"]
 DOC_LABELS = {"index": "Overview", "quickstart": "Quickstart", "api": "HTTP API", "deploy": "Deployment", "rules": "Rules",
@@ -84,6 +87,7 @@ STRINGS: dict[str, dict] = {
         ),
         "cta": "Ask for a check",
         "made_by": "Made by Fabrizio Salmi",
+        "vat": "Italian VAT number {number}",
         "rules_summary": "{total} rules ({passive} passive, {refusal} in the refusal pass)",
         "footer": [("{source}", "Source"), ("{source}/blob/main/CHANGELOG.md", "Changelog"),
                    ("{source}/blob/main/SECURITY.md", "Security policy"),
@@ -177,6 +181,7 @@ STRINGS: dict[str, dict] = {
         ),
         "cta": "Chiedi un controllo",
         "made_by": "Realizzato da Fabrizio Salmi",
+        "vat": "P. IVA {number}",
         "rules_summary": "{total} regole ({passive} passive, {refusal} nella verifica del rifiuto)",
         "footer": [("{source}", "Codice sorgente"), ("{source}/blob/main/CHANGELOG.md", "Novità (EN)"),
                    ("{source}/blob/main/SECURITY.md", "Sicurezza (EN)"),
@@ -302,7 +307,7 @@ FOOT = """
 <footer class="site-footer"><div class="frame">
 <div>
 <p class="footer-who">{made_by} &middot; <a href="{cta_href}">{cta}</a></p>
-<p>scanprivacy {version} &middot; AGPL-3.0-only &middot; {rules}</p>
+{vat}<p>scanprivacy {version} &middot; AGPL-3.0-only &middot; {rules}</p>
 </div>
 <ul role="list">
 {links}
@@ -446,7 +451,7 @@ def _switch(lang: str, alternates: dict[str, str] | None) -> str:
 def page(
     out: Path, rel: str, title: str, body: str, *, version: str, counts: dict[str, int], lang: str = "en",
     current: str = "", description: str = "", og_title: str = "", alternates: dict[str, str] | None = None,
-    redirect: bool = False,
+    redirect: bool = False, vat: str = "",
 ) -> None:
     """Write one page. `alternates` maps a language to the path of the same page in it."""
     s = STRINGS[lang]
@@ -489,6 +494,7 @@ def page(
     )
     foot = FOOT.format(
         made_by=s["made_by"],
+        vat=f'<p>{s["vat"].format(number=vat)}</p>\n' if vat else "",
         cta=s["cta"],
         cta_href=cta_href,
         version=version,
@@ -675,7 +681,19 @@ def _sitemap(entries: list[tuple[str, dict[str, str] | None]]) -> str:
     )
 
 
-def build(out: Path, example_dir: Path | None = None, contact_email: str = "") -> list[str]:
+def _valid_vat(number: str) -> bool:
+    """Eleven digits, the last of which checks the others: a typo must not be published."""
+    if not re.fullmatch(r"[0-9]{11}", number):
+        return False
+    digits = [int(c) for c in number]
+    doubled = sum(2 * d - 9 if d > 4 else 2 * d for d in digits[1:10:2])
+    return (sum(digits[0:10:2]) + doubled + digits[10]) % 10 == 0
+
+
+def build(out: Path, example_dir: Path | None = None, contact_email: str = "", vat_number: str = "") -> list[str]:
+    vat = vat_number.strip()
+    if vat and not _valid_vat(vat):
+        raise ValueError(f"{VAT_ENV} is not an Italian VAT number")
     email = contact_email.strip()
     if email and not _EMAIL.fullmatch(email):
         raise ValueError(f"{EMAIL_ENV} is not an e-mail address")
@@ -685,7 +703,7 @@ def build(out: Path, example_dir: Path | None = None, contact_email: str = "") -
     summary = _example_summary(example_dir) if example_dir else None
     written: list[str] = []
     sitemap: list[tuple[str, dict[str, str] | None]] = []
-    common = {"version": _version(), "counts": _rule_counts()}
+    common = {"version": _version(), "counts": _rule_counts(), "vat": vat}
 
     def emit(rel: str, title: str, body: str, **options) -> None:
         page(out, rel, title, body, **common, **options)
@@ -814,7 +832,7 @@ def main(argv: list[str] | None = None) -> int:
     email = os.environ.get(EMAIL_ENV, "")
     if not email.strip():
         print(f"{EMAIL_ENV} is not set: the contact block offers LinkedIn only", file=sys.stderr)
-    for name in build(args.out, args.example, email):
+    for name in build(args.out, args.example, email, os.environ.get(VAT_ENV, "")):
         print(name)
     return 0
 

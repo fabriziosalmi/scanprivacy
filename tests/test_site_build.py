@@ -624,3 +624,40 @@ def test_the_line_follows_the_rule_and_repeated_kinds_are_counted_once(tmp_path,
 
 def test_a_title_with_a_code_span_is_shown_without_its_marks():
     assert site_build._unescape_md("Page `https://example.org/` has \\_x") == "Page https://example.org/ has _x"
+
+
+# 00000000000 plus a check digit of its own: no real company has it.
+TEST_VAT = "00000000000"
+
+
+def test_the_vat_number_is_in_the_footer_of_every_page_in_its_language(tmp_path):
+    out = tmp_path / "site"
+    site_build.build(out, _example(tmp_path), "", TEST_VAT)
+    for page in out.rglob("*.html"):
+        footer = page.read_text(encoding="utf-8").split('<footer class="site-footer">')[1]
+        label = "P. IVA " if page.relative_to(out).parts[0] == "it" else "Italian VAT number "
+        assert label + TEST_VAT in footer, page
+
+
+def test_without_a_vat_number_the_footer_does_not_mention_one(tmp_path):
+    out = tmp_path / "site"
+    site_build.build(out)
+    assert not [p for p in out.rglob("*.html") if "VAT number" in p.read_text(encoding="utf-8") or "P. IVA" in p.read_text(encoding="utf-8")]
+
+
+@pytest.mark.parametrize("number", ["0000000000", "00000000001", "IT00000000000", "0000000000<b>", "000000000000"])
+def test_a_number_that_cannot_be_one_stops_the_build(tmp_path, number):
+    with pytest.raises(ValueError, match="VAT"):
+        site_build.build(tmp_path / "site", None, "", number)
+
+
+def test_the_deploy_takes_the_vat_number_from_the_repository_variable():
+    workflow = (ROOT / ".github" / "workflows" / "pages.yml").read_text(encoding="utf-8")
+    assert "SCANPRIVACY_SITE_VAT: ${{ vars.SITE_VAT_NUMBER }}" in workflow
+
+
+def test_no_vat_number_is_written_in_the_source():
+    """A copy of the site must not publish somebody else's."""
+    for path in [*(ROOT / "site").rglob("*.py"), *(ROOT / "site").glob("*.html"), *(ROOT / "site" / "assets").glob("*.js")]:
+        found = [n for n in re.findall(r"(?<![0-9])[0-9]{11}(?![0-9])", path.read_text(encoding="utf-8")) if site_build._valid_vat(n)]
+        assert not found, path
