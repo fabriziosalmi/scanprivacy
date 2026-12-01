@@ -63,6 +63,13 @@ TEXT_EXACT: dict[str, set[str]] = {
     "accessibility": {"accessibilità", "accessibilita", "dichiarazione di accessibilità", "accessibility"},
 }
 
+# A footer label that names the notice and a second thing with it: "Privacy e trasparenza",
+# "Privacy & Termini". The conjunction has to follow the name at once, so "Privacy tools" and
+# "Privacy blog e news" stay what they were.
+TEXT_JOINED: dict[str, re.Pattern[str]] = {
+    "privacy": re.compile(r"^(?:privacy|informativa(?: privacy)?)\s+(?:e|and|&)\s+\w", re.I),
+}
+
 # Content sections: a link that lives here is a page *about* the topic.
 EDITORIAL_PATH = re.compile(
     r"/(news|notizie|articol|blog|attivit|agenda|eventi|event|corsi|master|webinar|press|magazine|"
@@ -126,6 +133,9 @@ def score_link(kind: str, text: str, href: str) -> tuple[int, str]:
     if t in TEXT_EXACT[kind]:
         score += 4
         why.append("discovery.link_text_exact")
+    elif kind in TEXT_JOINED and len(t) <= 40 and TEXT_JOINED[kind].search(t):
+        score += 3
+        why.append("discovery.link_text_joined")
     elif PATH_WEAK[kind].search(t) and len(t) <= 32:
         score += 1
         why.append("discovery.link_text_short_related")
