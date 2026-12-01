@@ -82,6 +82,13 @@ CAUGHT = [
     ("retention", "I dati di navigazione non persistono per più di novanta giorni"),
     ("last_updated", "This Privacy Policy is effective as of November 4th, 2025."),
     ("last_updated", "Valida dal 12 giugno 2026"),
+    # found on static project sites, whose whole list of recipients is who hosts them
+    ("recipients", "The pages are hosted by GitHub, Inc. (USA) through GitHub Pages."),
+    ("recipients", "It is served by GitHub, Inc. behind Cloudflare, Inc."),
+    ("recipients", "Il sito è ospitato da GitHub."),
+    ("purposes", "GitHub processes your IP address to serve it and protect it against abuse."),
+    ("purposes", "The data is used only to see which pages are read."),
+    ("purposes", "Trattiamo l'indirizzo IP per erogare la pagina."),
 ]
 
 # Look-alikes the same widening must not accept: each would make an element true on a
@@ -103,6 +110,24 @@ NOT_CAUGHT = [
     ("retention", "Please keep this page for your reference"),
     ("last_updated", "Our security measures are effective against attacks"),
     ("last_updated", "We updated our logo and the colour of the buttons"),
+    ("recipients", "Fonts and scripts are served by this domain only."),
+    ("recipients", "Images are served by the same host."),
+    ("recipients", "I font sono ospitati su questo dominio."),
+    ("purposes", "We are happy to serve our community."),
+    ("recipients", "This policy does not cover links to websites that are hosted by other organisations."),
+    ("recipients", "La presente informativa non si applica ai siti raggiungibili tramite link e ospitati da terzi."),
+    ("recipients", "Questa informativa non riguarda le pagine ospitate da altri siti."),
+    ("recipients", "This hosted by the way is great."),
+    ("recipients", "Open source software served by a CDN."),
+    ("recipients", "Our annual conference is hosted by the University of Genoa."),
+    ("recipients", "Il sito è ospitato da noi."),
+    ("recipients", "Il sito è ospitato su un nostro server."),
+    ("recipients", "The site is hosted by my own server."),
+    ("purposes", "The outage was caused only to a few users."),
+    ("purposes", "This logo may be used only to link to our home page."),
+    ("purposes", "Il materiale può essere usato solo per uso personale."),
+    ("purposes", "They cannot be used only to identify you."),
+    ("purposes", "We aim to serve the site visitors with passion."),
 ]
 
 

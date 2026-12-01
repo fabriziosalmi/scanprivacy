@@ -5,6 +5,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 ## [Unreleased]
 
 - Privacy notice: "for the following purposes" and "for one purpose only" (and the Italian forms) are now read as a statement of purposes. They were reported as missing. On the labelled corpus, recall for purposes goes from 0.90 to 0.95 with no new false positive.
+- CI runs the suite on Python 3.14 as well, and the package declares it: it is what Homebrew installs.
+- A report rebuilt from a stored result reads like the live one. The API after a restart, and anything reading a saved JSON, printed internal codes such as `non_eea` and `tracking`, in finding headlines too.
+- Art. 13: a notice that names its recipient as "hosted by" or "served by" a company, or states a purpose as what the data is used for, is no longer reported as missing them. Found on static project sites. Measured on the labelled corpus: precision and recall unchanged (0.93 and 0.90; 0.98 and 0.89 held out).
+- `PM-DIS-01` no longer fires for a host the privacy notice names by its address. A service the catalogue does not know could never be "declared", so a notice reading "an instance run by the publisher at umami.example.net" was reported as not naming it. Only the privacy or cookie notice counts, every observed host has to be written (or its bare domain), an e-mail address names nobody, one tenant of a shared platform does not declare another, and a sentence that denies the host does not count.
+- Reports are headed with what was observed. A scan of `chat.example.com` was titled "example.com", which reads as an assessment of the whole domain; the title now names the host, with the first path segment when the scan started below the root. Credentials and deeper path segments never go into the title.
+- The areas a finding belongs to are named in the reader's language. The Italian report printed identifiers such as `supply-chain`.
 
 ## [0.1.6]
 
