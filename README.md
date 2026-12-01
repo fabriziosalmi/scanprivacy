@@ -510,6 +510,10 @@ completeness of every locale.
   well-known CDNs and edges, not every hosting arrangement. Signatures are added
   one provider at a time
   ([#25](https://github.com/fabriziosalmi/scanprivacy/issues/25)).
+- What a page does only when the visitor acts is not observed: microphone and speech recognition,
+  camera, location, clipboard, and requests made after a click. Some of these send data away
+  (browser speech recognition may process audio on a server), and only the code or the privacy
+  notice says so.
 - When a read of the page does not complete, the report says so under *Stated
   limits* and names the probe. An observation that could not finish is not the
   same as one that found nothing, and neither is treated as the other.
