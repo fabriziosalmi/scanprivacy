@@ -4,6 +4,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 
 ## [Unreleased]
 
+- Reports are headed with what was observed. A scan of `chat.example.com` was titled "example.com", which reads as an assessment of the whole domain; the title now names the host, with the first path segment when the scan started below the root. Credentials and deeper path segments never go into the title.
+- The areas a finding belongs to are named in the reader's language. The Italian report printed identifiers such as `supply-chain`.
+
 ## [0.1.6]
 
 - Reports read correctly again: 0.1.5 shipped headlines such as `Privacy assessment) {domain}` and many sentences punctuated with colons, left by a mechanical removal of long dashes. 151 lines repaired, punctuation only, and a test now rejects a catalogue sentence with an unclosed parenthesis or quote.
