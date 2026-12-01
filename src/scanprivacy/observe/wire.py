@@ -44,6 +44,7 @@ class Wire:
         self._group: str | None = None
         self._unseen = False
         self._worker = False
+        self._documents: set[str] = set()  # requests for the page itself; a redirect keeps its id
         self._settled = False
 
     async def attach(self, context: Any, page: Any) -> "Wire":
@@ -64,6 +65,8 @@ class Wire:
 
     def _on_announced(self, event: dict[str, Any]) -> None:
         url = event["request"]["url"]
+        if event.get("type") == "Document" and event.get("frameId") == self._target:
+            self._documents.add(event["requestId"])
         if url.startswith(("http:", "https:")):  # a data: address can be megabytes, and goes nowhere
             self._announced.setdefault(_bare(url), set()).add(event["requestId"])
 
@@ -101,7 +104,8 @@ class Wire:
         return seen and not self.left(url) and host_of(url) not in self._sockets
 
     def refusal_stands(self, url: str) -> bool:
-        """Whether a request the browser says it refused can be left out of the report. A worker of
-        the page has ways out that end in no request at all, a socket for one, so where there is a
-        worker the refused host may have been reached all the same."""
-        return not self._worker and self.never_left(url)
+        """Whether a request the browser says it refused can be left out of the report. Two things have
+        ways out that end in no request seen here, so where either is found the refused host may have
+        been reached all the same: a worker of the page (a socket, for one), and a page that moves the
+        visitor to another, which is when analytics libraries send what they hold."""
+        return not self._worker and len(self._documents) < 2 and self.never_left(url)
