@@ -9,7 +9,8 @@ this class records.
 It answers only for what it can see, which is the page and the frames that share its process. A
 service worker, a shared worker, a popup or a prerendered page send on targets of their own, so a
 request that looks refused here may have left there: once any of them exists, nothing can be said
-to have never left, and the caller keeps the reading it has. The same when anything here fails.
+to have never left, and the caller keeps the reading it has. A worker of the page keeps the refusals
+too. The same when anything here fails.
 """
 
 from __future__ import annotations
@@ -24,13 +25,13 @@ _ENABLE = {"maxTotalBufferSize": 1024, "maxResourceBufferSize": 1024}  # headers
 _OWN = frozenset({"iframe", "worker", "tab", "browser", "webview"})
 
 
-def _host(url: str) -> str:
+def host_of(url: str) -> str:
     return urlsplit(url).netloc.rpartition("@")[2].lower()
 
 
 def _bare(url: str) -> str:
     """The address as it is sent: without the fragment, the user name and the password."""
-    return urlunsplit(urlsplit(url)._replace(fragment="", netloc=_host(url)))
+    return urlunsplit(urlsplit(url)._replace(fragment="", netloc=host_of(url)))
 
 
 class Wire:
@@ -42,6 +43,7 @@ class Wire:
         self._target: str | None = None
         self._group: str | None = None
         self._unseen = False
+        self._worker = False
         self._settled = False
 
     async def attach(self, context: Any, page: Any) -> "Wire":
@@ -71,12 +73,14 @@ class Wire:
         self._left.setdefault(event["requestId"], set()).add(host.lower())
 
     def _on_socket(self, event: dict[str, Any]) -> None:
-        self._sockets.add(_host(event.get("url") or ""))
+        self._sockets.add(host_of(event.get("url") or ""))
 
     def _on_target(self, event: dict[str, Any]) -> None:
         info = event.get("targetInfo") or {}
         mine = info.get("browserContextId") == self._group
-        if mine and info.get("targetId") != self._target and info.get("type") not in _OWN:
+        if mine and info.get("type") == "worker":
+            self._worker = True
+        elif mine and info.get("targetId") != self._target and info.get("type") not in _OWN:
             self._unseen = True
 
     async def settle(self) -> None:
@@ -87,11 +91,17 @@ class Wire:
     def left(self, url: str) -> bool:
         """Whether a request for this address was sent. The host is compared because a chain of
         redirects shares one id, and only some of its hops may have left."""
-        host = _host(url)
+        host = host_of(url)
         return any(host in self._left.get(request, ()) for request in self._announced.get(_bare(url), ()))
 
     def never_left(self, url: str) -> bool:
         """Whether nothing can have left for this address: announced here, not sent here, and nothing
         else in the visit could have sent it. Not the opposite of `left`: usually neither is known."""
         seen = self._settled and not self._unseen and _bare(url) in self._announced
-        return seen and not self.left(url) and _host(url) not in self._sockets
+        return seen and not self.left(url) and host_of(url) not in self._sockets
+
+    def refusal_stands(self, url: str) -> bool:
+        """Whether a request the browser says it refused can be left out of the report. A worker of
+        the page has ways out that end in no request at all, a socket for one, so where there is a
+        worker the refused host may have been reached all the same."""
+        return not self._worker and self.never_left(url)
