@@ -10,6 +10,7 @@ the reproducibility record stay meaningful across translations.
 from __future__ import annotations
 
 import re
+import shlex
 from collections.abc import Iterable
 
 from dataclasses import dataclass, field
@@ -196,6 +197,22 @@ def scan_posture_rows(record: dict[str, Any] | None, t: Translator) -> list[tupl
     )
     rows.append((t.t("record.vantage.label"), vantage_line(record, t)))
     return rows
+
+
+def rerun_steps(record: dict[str, Any], t: Translator) -> list[str]:
+    """The commands that repeat this scan, ready to paste: with the page budget that was used, and an
+    address the shell takes as one word. Line breaks are folded, so a value cannot add a command."""
+    params = {k: " ".join(str(v).split()) for k, v in (record.get("rerun_params") or {}).items()}
+    params["url"] = shlex.quote(params.get("url", ""))
+    pages = (record.get("posture") or {}).get("max_pages")
+    params["options"] = f" --pages {pages}" if isinstance(pages, int) and pages > 1 else ""
+    return t.items(record.get("rerun_key", "record.rerun"), **params)
+
+
+def limits_text(observation: dict[str, Any] | None, t: Translator) -> str:
+    """What the report does not establish, saying how many pages it rests on."""
+    pages = sum(1 for page in (observation or {}).get("pages") or [] if page.get("load_ok"))
+    return f"{t.plural('report.limits.scope', max(1, pages))} {t.t('report.limits.body')}"
 
 
 def render_evidence(evidence: dict[str, Any], t: Translator) -> list[tuple[str, Any]]:

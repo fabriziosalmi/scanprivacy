@@ -22,7 +22,7 @@ from markupsafe import Markup, escape
 
 from ..core.models import ScanResult
 from ..i18n.translator import DEFAULT_LOCALE, Translator
-from .render import scan_posture_rows, render_scan
+from .render import limits_text, render_scan, rerun_steps, scan_posture_rows
 from .weasy import load_weasyprint
 
 TEMPLATES = Path(__file__).resolve().parent / "templates"
@@ -195,7 +195,8 @@ def build_context(result: ScanResult, locale: str = DEFAULT_LOCALE) -> dict[str,
         # Resolved here rather than in the template: Jinja was deriving the
         # label from the key, which is an English word in every language.
         "posture_rows": scan_posture_rows(record, t),
-        "rerun": t.items(record.get("rerun_key", "record.rerun"), **(record.get("rerun_params") or {})),
+        "rerun": rerun_steps(record, t),
+        "limits": limits_text(observation, t),
         "requests": requests[:MAX_REQUEST_ROWS],
         "requests_total": len(requests),
         "cookies": _cookie_rows(observation, data.get("graph") or {}, t),

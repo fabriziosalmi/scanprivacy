@@ -6,7 +6,7 @@ from __future__ import annotations
 from ..core.models import ScanResult
 from ..i18n.escaping import md_code, md_escape
 from ..i18n.translator import DEFAULT_LOCALE, Translator
-from .render import scan_posture_rows, render_finding, render_scan
+from .render import limits_text, render_finding, render_scan, rerun_steps, scan_posture_rows
 
 
 def render(result: ScanResult, locale: str = DEFAULT_LOCALE, include_graph: bool = True) -> str:
@@ -213,10 +213,11 @@ def render(result: ScanResult, locale: str = DEFAULT_LOCALE, include_graph: bool
         add("")
         add("```bash")
         # inside a fence, so no Markdown escaping, but a line break must not end the fence
-        params = {k: " ".join(str(v).split()) for k, v in (record.get("rerun_params") or {}).items()}
-        for step in plain.items(record.get("rerun_key", "record.rerun"), **params):
+        for step in rerun_steps(record, plain):
             add(step)
         add("```")
+        add("")
+        add(t.t("record.rerun_note"))
         add("")
 
     if include_graph and result.graph:
@@ -235,7 +236,7 @@ def render(result: ScanResult, locale: str = DEFAULT_LOCALE, include_graph: bool
     for label, value in scan_posture_rows(record, t):
         add(f"- **{label}**: {value}")
     add("")
-    add(f"**{t.t('report.limits.title')}** {t.t('report.limits.body')}")
+    add(f"**{t.t('report.limits.title')}** {limits_text(result.observation, t)}")
     # A partial observation that presents itself as complete is the failure
     # this engine exists to avoid. If a read did not finish, the reader is told
     # which one, rather than being handed a silence that looks like an answer.

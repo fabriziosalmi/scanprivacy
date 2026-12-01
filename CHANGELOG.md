@@ -4,6 +4,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 
 ## [Unreleased]
 
+- The report states its own scope correctly. "Stated limits" and "Method" said a single page was observed also when several were; they now say how many. The command that repeats the scan carries the page budget and the language that were used, quotes the address, and no longer has a sentence of prose among the commands.
+
 ## [0.1.7]
 
 - A host the privacy notice names by its address is declared: `PM-DIS-01` no longer fires for a service the catalogue does not know when the notice writes its address ("an instance run by the publisher at umami.example.net"). Only the privacy or cookie notice counts, every observed host has to be written (or its bare domain), and a sentence that denies the host does not count.
