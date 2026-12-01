@@ -72,9 +72,10 @@ def render_fleet_html(summary: FleetSummary, locale: str = DEFAULT_LOCALE) -> st
 
 
 def render_fleet_pdf(summary: FleetSummary, out: Path, locale: str = DEFAULT_LOCALE) -> Path:
-    from weasyprint import HTML
-
     from .pdf import local_only_fetcher
+    from .weasy import load_weasyprint
+
+    HTML = load_weasyprint().HTML
 
     out = Path(out)
     out.parent.mkdir(parents=True, exist_ok=True)

@@ -500,17 +500,22 @@ def _cmd_install_browser(args: argparse.Namespace) -> int:
 
 
 def _run(func, args: argparse.Namespace) -> int:
-    """Run a subcommand, turning a missing browser into an instruction.
+    """Run a subcommand, turning a missing browser or missing PDF libraries into an instruction.
 
     Not a broad except: only the one failure that is both predictable and
     entirely the user's to fix. Everything else keeps its traceback, because a
     swallowed bug in this engine is worse than an ugly one.
     """
     from .observe.browser import BrowserUnavailable
+    from .report.weasy import PdfUnavailable, load_weasyprint
 
     try:
+        # Asked for a PDF this machine cannot make: say so now, not after the scan has run and
+        # its result would be lost with the artefacts that follow the PDF.
+        if getattr(args, "pdf", None):
+            load_weasyprint()
         return func(args)
-    except BrowserUnavailable as unavailable:
+    except (BrowserUnavailable, PdfUnavailable) as unavailable:
         print(f"scanprivacy: {unavailable}", file=sys.stderr)
         return 3
     except TimeoutError:
