@@ -6,7 +6,7 @@ from __future__ import annotations
 from ..core.models import ScanResult
 from ..i18n.escaping import md_code, md_escape
 from ..i18n.translator import DEFAULT_LOCALE, Translator
-from .render import limits_text, render_finding, render_scan, rerun_steps, scan_posture_rows
+from .render import limits_text, planned_pages, render_finding, render_scan, rerun_steps, scan_posture_rows
 
 
 def render(result: ScanResult, locale: str = DEFAULT_LOCALE, include_graph: bool = True) -> str:
@@ -175,10 +175,6 @@ def render(result: ScanResult, locale: str = DEFAULT_LOCALE, include_graph: bool
 
     plan = (result.observation or {}).get("page_plan") or []
     if len(plan) > 1:
-        observed = {
-            page.get("final_url") or page.get("url"): page
-            for page in (result.observation or {}).get("pages") or []
-        }
         add(f"## {t.t('report.headings.pages')}")
         add("")
         add(t.t("report.legend.pages"))
@@ -188,11 +184,12 @@ def render(result: ScanResult, locale: str = DEFAULT_LOCALE, include_graph: bool
             f"| {t.t('report.labels.status')} | {t.t('report.labels.requests_count')} |"
         )
         add("|---:|---|---|---:|---:|")
-        for index, planned in enumerate(plan, start=1):
-            page = observed.get(planned["url"]) or {}
+        for index, (planned, page) in enumerate(planned_pages(result.observation), start=1):
+            # a page that was not visited has no request count: zero would say it was, and was clean
+            count = "-" if page is None else len(page.get("requests") or [])
             add(
                 f"| {index} | {md_code(planned['url'])} | {t.t('page_kind.' + planned.get('kind', 'other'))} "
-                f"| {page.get('status') or '-'} | {len(page.get('requests') or [])} |"
+                f"| {(page or {}).get('status') or '-'} | {count} |"
             )
         add("")
 
