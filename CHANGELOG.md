@@ -4,6 +4,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 
 ## [Unreleased]
 
+- A privacy notice that states a tool is used is no longer read as denying it. Denying one name of the tool ("we set no `_ga` cookie. We use Google Analytics") made the whole tool count as denied, so a compliant notice could be reported as contradicting the site. The quoted passage is now the one that declares.
+
 ## [0.1.6]
 
 - Reports read correctly again: 0.1.5 shipped headlines such as `Privacy assessment) {domain}` and many sentences punctuated with colons, left by a mechanical removal of long dashes. 151 lines repaired, punctuation only, and a test now rejects a catalogue sentence with an unclosed parenthesis or quote.

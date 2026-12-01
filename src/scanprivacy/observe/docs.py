@@ -324,6 +324,16 @@ def _snippet(text: str, match: re.Match[str] | None, width: int = 110) -> str:
     return ("… " if start else "") + text[start:end].strip() + (" …" if end < len(text) else "")
 
 
+def _affirmed(low: str, alias: str) -> bool | None:
+    """True if `alias` is mentioned outside a denial, False if only inside one."""
+    seen = None
+    for m in re.finditer(rf"(?<!\w){re.escape(alias)}(?!\w)", low):
+        if not _is_negated(low, m):
+            return True
+        seen = False
+    return seen
+
+
 def _declared_vendors(text: str, vendors: list[Vendor]) -> tuple[list[str], list[str]]:
     """Which vendors the document names, and which it names only to deny.
 
@@ -335,21 +345,13 @@ def _declared_vendors(text: str, vendors: list[Vendor]) -> tuple[list[str], list
     declared: list[str] = []
     negated: list[str] = []
     for v in vendors:
-        for alias in sorted(aliases_for(v.id)):
-            if not alias:
-                continue
-            hit = None
-            for m in re.finditer(rf"(?<!\w){re.escape(alias)}(?!\w)", low):
-                if not _is_negated(low, m):
-                    hit = m
-                    break
-                hit = hit or False  # seen, but only inside a denial
-            if hit:
-                declared.append(v.id)
-                break
-            if hit is False:
-                negated.append(v.id)
-                break
+        mentions = [_affirmed(low, alias) for alias in sorted(aliases_for(v.id)) if alias]
+        # One plain mention under any name is a declaration, whatever else is
+        # denied: "we set no _ga cookie. We use Google Analytics" declares it.
+        if any(m is True for m in mentions):
+            declared.append(v.id)
+        elif any(m is False for m in mentions):
+            negated.append(v.id)
     return sorted(set(declared)), sorted(set(negated))
 
 
@@ -411,7 +413,9 @@ async def fetch_document(
                 if vendor.id not in ev.declared_vendors:
                     continue
                 for alias in sorted(aliases_for(vendor.id)):
-                    m = re.search(rf"(?<!\w){re.escape(alias)}(?!\w)", text, re.I)
+                    # the quoted passage is the one that declares, not a denial
+                    found = re.finditer(rf"(?<!\w){re.escape(alias)}(?!\w)", text, re.I)
+                    m = next((hit for hit in found if not _is_negated(text, hit)), None)
                     if m:
                         ev.vendor_snippets[vendor.id] = _snippet(text, m)
                         break
