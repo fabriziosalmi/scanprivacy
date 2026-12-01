@@ -71,13 +71,13 @@ def _site(body: str, headers: dict[str, str]):
     return Handler
 
 
-def _observe(body: str, headers: dict[str, str]):
+def _observe(body: str, headers: dict[str, str], settings=QUICK):
     """Observe a page on `localhost` that asks for assets from another host, `127.0.0.1`."""
     other, other_port = _serve(_Other)
     site, site_port = _serve(_site(body.replace("OTHER", f"http://127.0.0.1:{other_port}"), headers))
     ARRIVED.clear()
     try:
-        obs = asyncio.run(observe(f"http://localhost:{site_port}/", QUICK))
+        obs = asyncio.run(observe(f"http://localhost:{site_port}/", settings))
     finally:
         other.shutdown()
         site.shutdown()
@@ -268,31 +268,178 @@ def test_without_the_wire_every_failure_stays_a_contact(monkeypatch):
     assert "wire: RuntimeError" in obs.probe_failures
 
 
-def test_a_failure_the_wire_did_not_see_stays_a_contact(monkeypatch):
-    """A frame of another site runs in a process of its own, which this session does not see."""
-    from scanprivacy.observe import browser as module
+@pytest.mark.parametrize("step", ["attach", "settle"])
+def test_a_wire_that_never_answers_costs_seconds_and_not_the_visit(monkeypatch, step):
+    from scanprivacy.observe import wire as module
 
-    monkeypatch.setattr(module.Wire, "saw", lambda self, url: False)
+    async def forever(*args):
+        await asyncio.sleep(60)
+
+    monkeypatch.setattr(module, "TIMEOUT_S", 0.3)
+    if step == "attach":
+        monkeypatch.setattr(module.Wire, "_attach", forever)
+    else:
+        real = module.Wire.attach
+
+        async def attach(self, context, page):
+            await real(self, context, page)
+            self._session.send = forever
+            return self
+
+        monkeypatch.setattr(module.Wire, "attach", attach)
+    started = time.monotonic()
     obs, third, _ = _observe(ASSETS, {"content-security-policy": STRICT})
-    assert len(third) == 3 and obs.refused_requests == []
-
-
-def _event(rid, url):
-    return {"requestId": rid, "request": {"url": url}}
+    assert time.monotonic() - started < 25
+    assert len(third) == 3 and obs.refused_requests == [], "what is not known is not called never sent"
+    assert "wire: TimeoutError" in obs.probe_failures
 
 
 def test_only_the_hops_of_a_chain_that_left_are_said_to_have_left():
-    from scanprivacy.observe.wire import Wire
-
-    wire = Wire()
-    for url in ("https://a.test/r#x", "https://b.test:8443/two", "https://c.test/refused", "data:text/plain,x"):
-        wire._on_announced(_event("1", url))
+    wire = _wire("https://a.test/r#x", "https://b.test:8443/two", "https://c.test/refused", "data:text/plain,x")
     wire._on_left({"requestId": "1", "headers": {"Host": "a.test"}})
     wire._on_left({"requestId": "1", "headers": {":authority": "B.test:8443"}})
     wire._on_left({"requestId": "2", "headers": {"Host": "c.test"}})
-    assert [wire.left(u) for u in ("https://a.test/r", "https://u:p@b.test:8443/two", "https://c.test/refused")] == [True, False, False]
-    assert wire.left("https://b.test:8443/two") and wire.saw("https://c.test/refused#y")
-    assert not wire.saw("data:text/plain,x") and not wire.saw("https://d.test/")
+    assert wire.left("https://a.test/r") and wire.left("https://u:p@b.test:8443/two") and wire.left("https://b.test:8443/two")
+    assert not wire.left("https://c.test/refused") and wire.never_left("https://c.test/refused#y")
+    assert not wire.never_left("https://a.test/r"), "it left"
+    assert not wire.never_left("https://d.test/"), "never announced here: nothing is known"
+    assert not wire.never_left("data:text/plain,x")
+
+
+def _wire(*urls):
+    from scanprivacy.observe.wire import Wire
+
+    wire = Wire()
+    wire._target, wire._group, wire._settled = "me", "mine", True
+    for url in urls:
+        wire._on_announced({"requestId": "1", "request": {"url": url}})
+    return wire
+
+
+def _target(kind, target="other", group="mine"):
+    return {"targetInfo": {"type": kind, "targetId": target, "browserContextId": group}}
+
+
+@pytest.mark.parametrize("kind", ["service_worker", "shared_worker", "page", "something_new"])
+def test_once_something_unseen_exists_nothing_is_said_to_have_never_left(kind):
+    wire = _wire("https://c.test/x")
+    for event in (_target("page", "me"), _target(kind, group="another scan"), _target("iframe"), _target("worker")):
+        wire._on_target(event)
+    assert wire.never_left("https://c.test/x"), "its own page, its frames, its workers and other scans do not count"
+    wire._on_target(_target(kind))
+    assert not wire.never_left("https://c.test/x")
+
+
+def test_a_host_asked_for_a_socket_may_have_been_reached():
+    wire = _wire("https://c.test/x", "https://d.test/x")
+    wire._on_socket({"url": "wss://c.test/live"})
+    assert not wire.never_left("https://c.test/x") and wire.never_left("https://d.test/x")
+
+
+def test_before_the_events_are_in_nothing_is_said_to_have_never_left():
+    wire = _wire("https://c.test/x")
+    wire._settled = False
+    assert not wire.never_left("https://c.test/x")
+
+
+# --- other ways out of the same visit: main named these hosts, and they had received a request
+
+WORKER = (
+    "self.addEventListener('install', () => self.skipWaiting());"
+    "self.addEventListener('activate', e => e.waitUntil(clients.claim()));"
+    "self.addEventListener('fetch', e => e.respondWith(fetch(e.request)));"
+)
+ASK = "new Image().src = 'http://t0.test:PORT/collect'"
+OTHER_WAYS = {
+    "service worker that passes the request on, and a redirect the policy refuses": (
+        f"<script>navigator.serviceWorker.register('/sw.js').then(() => 0);"
+        f"navigator.serviceWorker.addEventListener('controllerchange', () => {{ {ASK} }})</script>", "/redirect", "http://t0.test:*"),
+    "shared worker that asks the address the page is refused": (
+        f"<script>new SharedWorker('/shared.js'); {ASK}</script>", "/plain", ""),
+    "popup that asks the address the page is refused": (
+        f"<script>window.open('/popup'); {ASK}</script>", "/plain", ""),
+}
+
+
+@pytest.mark.parametrize("html,answer,allowed", OTHER_WAYS.values(), ids=OTHER_WAYS)
+def test_a_host_reached_by_another_way_out_of_the_visit_stays_a_contact(html, answer, allowed):
+    class Handler(BaseHTTPRequestHandler):
+        def log_message(self, *args):
+            pass
+
+        def do_GET(self):  # noqa: N802
+            host = self.headers["host"].split(":")[0]
+            port = self.server.server_port
+            status, kind, body = 200, "text/html", b"x"
+            extra = {}
+            if host == "t0.test":
+                ARRIVED.append(self.path)
+                if answer == "/redirect":
+                    status, extra = 302, {"location": f"http://t1.test:{port}/refused"}
+            elif self.path == "/sw.js":
+                kind, body = "application/javascript", WORKER.encode()
+            elif self.path == "/shared.js":
+                kind, body = "application/javascript", f"fetch('http://t0.test:{port}/collect', {{mode: 'no-cors'}})".encode()
+            elif self.path == "/popup":
+                body = f"<img src='http://t0.test:{port}/collect'>".encode()
+            else:
+                body = html.replace("PORT", str(port)).encode()
+                extra = {"content-security-policy": f"default-src 'self' 'unsafe-inline' {allowed}"}
+            self.send_response(status)
+            for name, value in {"content-type": kind, "content-length": str(len(body)), **extra}.items():
+                self.send_header(name, value)
+            self.end_headers()
+            self.wfile.write(body)
+
+    server, port = _serve(Handler)
+    ARRIVED.clear()
+    try:
+        obs, arrived = asyncio.run(_observe_named(f"http://site.localhost:{port}/"))
+    finally:
+        server.shutdown()
+    assert "/collect" in arrived, "the premise: the host received the request"
+    assert [r for r in obs.requests if r.host.startswith("t0.test")]
+    assert not [r for r in obs.refused_requests if "t0.test" in r["url"]], "and is not called never sent"
+
+
+# --- the limit on recorded requests
+
+def _made(host, depth=0):
+    from scanprivacy.observe.browser import Request
+
+    return Request(f"https://{host}/", host, "GET", "/", 200, None, "script", frame_depth=depth)
+
+
+def test_the_limit_never_drops_a_host():
+    from scanprivacy.observe.browser import _capped
+
+    many = [_made("site.test")] * 10 + [_made("late.test", 1), _made("late.test"), _made("late.test"), _made("last.test")]
+    kept = _capped(many, 5)
+    assert [(r.host, r.frame_depth) for r in kept] == [("site.test", 0)] * 5 + [("late.test", 1), ("late.test", 0), ("last.test", 0)]
+    assert len(_capped([_made(f"h{n}.test") for n in range(100)], 5)) == 10, "bounded"
+    assert _capped(many[:3], 5) == many[:3]
+
+
+def test_a_recipient_asked_for_after_the_limit_is_in_the_report():
+    small = replace(QUICK, max_subresources=3)
+    body = "".join(f"<img src='/own{n}'>" for n in range(8)) + "<script>setTimeout(() => { new Image().src = 'OTHER/img' }, 800)</script>"
+    obs, third, arrived = _observe(body, {}, small)
+    assert arrived == ["/img"]
+    assert [r.path for r in third] == ["/img"] and len(obs.requests) == 4
+
+
+def test_a_recipient_on_a_page_with_very_many_requests_is_in_the_report():
+    """Its answer came first, and was recorded last, after a round trip for its address."""
+    body = "<script>for (let i = 0; i < 600; i++) fetch('/n' + i).catch(() => 0)</script><img src='OTHER/img'>"
+    obs, third, arrived = _observe(body, {})
+    assert arrived == ["/img"]
+    assert [r.path for r in third] == ["/img"] and third[0].status == 200
+    assert len(obs.requests) <= 2 * DEFAULTS.max_subresources
+
+
+def test_the_address_of_an_answer_is_recorded():
+    _, third, _ = _observe("<img src='OTHER/img'>", {})
+    assert [r.peer_ip for r in third] == ["127.0.0.1"]
 
 
 # --- behind the request guard or the egress proxy (the API) nothing is read as "never sent"
