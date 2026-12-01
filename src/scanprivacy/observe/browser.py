@@ -20,7 +20,7 @@ from playwright.async_api import Browser, Page, Response, async_playwright
 
 from ..config import DEFAULTS, UA, Settings
 from .guard import RequestGuard, blocked_requests, egress_of, is_guarded
-from .wire import Wire
+from .wire import Wire, host_of
 
 # Link text / href patterns for the documents that carry legal obligations.
 # Italian first (primary market), then EN/DE/FR/ES so the engine generalises.
@@ -544,6 +544,9 @@ async def observe_in_context(context, url: str, settings: Settings = DEFAULTS) -
             listener_failures.append(f"requestfailed_listener: {type(exc).__name__}")
 
     page.on("request", lambda req: unanswered.setdefault(req, _elapsed()))
+    # sockets are not requests; the page reports those of its frames and workers too
+    sockets: list[str] = []
+    page.on("websocket", lambda socket: sockets.append(socket.url))
     page.on("response", on_response)
     page.on("requestfailed", on_request_failed)
 
@@ -708,14 +711,14 @@ async def observe_in_context(context, url: str, settings: Settings = DEFAULTS) -
             # A worker of the page, or a frame of another site, may be asking the host that was refused
             # here, and its requests leave unseen: one still open means that this cannot be told.
             pending: set[str] = set()
-            for req in unanswered:
+            for open_url in [*(req.url for req in unanswered), *sockets]:
                 try:
-                    pending.add(urlsplit(req.url).netloc.lower())
+                    pending.add(host_of(open_url))
                 except Exception as exc:  # one odd request must not cost the others
                     listener_failures.append(f"pending: {type(exc).__name__}")
             for req, at in refusals:
                 try:
-                    if wire.never_left(req.url) and urlsplit(req.url).netloc.lower() not in pending:
+                    if wire.refusal_stands(req.url) and host_of(req.url) not in pending:
                         entry = {"url": req.url, "reason": req.failure}
                         if entry not in refused and len(refused) < settings.max_subresources:
                             refused.append(entry)

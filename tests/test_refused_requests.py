@@ -323,11 +323,20 @@ def _target(kind, target="other", group="mine"):
 @pytest.mark.parametrize("kind", ["service_worker", "shared_worker", "page", "something_new"])
 def test_once_something_unseen_exists_nothing_is_said_to_have_never_left(kind):
     wire = _wire("https://c.test/x")
-    for event in (_target("page", "me"), _target(kind, group="another scan"), _target("iframe"), _target("worker")):
+    for event in (_target("page", "me"), _target(kind, group="another scan"), _target("iframe")):
         wire._on_target(event)
-    assert wire.never_left("https://c.test/x"), "its own page, its frames, its workers and other scans do not count"
+    assert wire.never_left("https://c.test/x"), "its own page, its frames and other scans do not count"
     wire._on_target(_target(kind))
     assert not wire.never_left("https://c.test/x")
+
+
+def test_where_there_is_a_worker_no_refusal_stands():
+    wire = _wire("https://c.test/x")
+    assert wire.refusal_stands("https://c.test/x")
+    wire._on_target(_target("worker", group="another scan"))
+    assert wire.refusal_stands("https://c.test/x"), "of another scan"
+    wire._on_target(_target("worker"))
+    assert not wire.refusal_stands("https://c.test/x") and wire.never_left("https://c.test/x")
 
 
 def test_a_host_asked_for_a_socket_may_have_been_reached():
@@ -446,6 +455,51 @@ def test_a_host_the_page_is_refused_and_something_else_is_still_asking_stays_a_c
     assert "/slow" in arrived, "the premise"
     assert [r for r in obs.requests if r.host.startswith("t9.test")]
     assert not obs.refused_requests
+
+
+@pytest.mark.parametrize("by", ["blob worker", "worker file", "frame of another site"])
+def test_a_host_reached_by_a_socket_of_the_visit_stays_a_contact(by):
+    """A live chat that keeps its socket in a worker: the policy lists the socket and forgets the
+    pixel that the same host is asked for."""
+
+    class Handler(BaseHTTPRequestHandler):
+        def log_message(self, *args):
+            pass
+
+        def do_GET(self):  # noqa: N802
+            host, port = self.headers["host"].split(":")[0], self.server.server_port
+            code = f"new WebSocket('ws://t9.test:{port}/live')"
+            kind, body, policy = "text/html", "x", ""
+            if host == "t9.test":
+                ARRIVED.append(self.path)
+            elif self.path == "/worker.js":
+                kind, body = "application/javascript", code
+            elif host == "t1.test":
+                body = f"<script>{code}</script>"
+            else:
+                policy = f"default-src 'self' 'unsafe-inline'; connect-src 'self' ws://t9.test:{port}; worker-src 'self' blob:; frame-src http://t1.test:{port}"
+                body = {
+                    "blob worker": f'<script>new Worker(URL.createObjectURL(new Blob(["{code}"])))</script>',
+                    "worker file": "<script>new Worker('/worker.js')</script>",
+                    "frame of another site": f"<iframe src='http://t1.test:{port}/frame'></iframe>",
+                }[by] + f"<img src='http://t9.test:{port}/pixel'>"
+            raw = body.encode()
+            self.send_response(200 if host != "t9.test" else 400)
+            self.send_header("content-type", kind)
+            if policy:
+                self.send_header("content-security-policy", policy)
+            self.send_header("content-length", str(len(raw)))
+            self.end_headers()
+            self.wfile.write(raw)
+
+    server, port = _serve(Handler)
+    ARRIVED.clear()
+    try:
+        obs, arrived = asyncio.run(_observe_named(f"http://site.localhost:{port}/"))
+    finally:
+        server.shutdown()
+    assert "/live" in arrived and "/pixel" not in arrived, "the premise"
+    assert [r for r in obs.requests if r.host.startswith("t9.test")]
 
 
 # --- the limit on recorded requests
