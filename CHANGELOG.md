@@ -4,6 +4,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 
 ## [Unreleased]
 
+- A footer link whose text joins the notice with a second subject ("Privacy e trasparenza", "Privacy & Termini") is now followed. It was collected and then left unread, so a site with a notice behind such a link was reported as having none.
+
 ## [0.1.5]
 
 - **Behaviour change:** verifying a keyless signature with `verify-attestation` now requires both `--identity` and `--oidc-issuer`. Left out, it used to accept any signer. Artefact names inside a statement must be plain file names beside it.
