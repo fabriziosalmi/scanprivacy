@@ -784,6 +784,7 @@ discovery:
   path_is_a_document: the path names a document
   path_related: the path is related
   link_text_exact: the link text matches exactly
+  link_text_joined: "the link text names it together with a second subject"
   link_text_short_related: short, related link text
   editorial_section: an editorial section (an article, not a document)
   deep_path: deeply nested path

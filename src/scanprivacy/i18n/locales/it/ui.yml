@@ -794,6 +794,7 @@ discovery:
   path_is_a_document: il path indica un documento
   path_related: path attinente
   link_text_exact: testo del link esatto
+  link_text_joined: "il testo del link lo nomina insieme a un secondo argomento"
   link_text_short_related: testo breve attinente
   editorial_section: sezione editoriale (articolo, non documento)
   deep_path: path profondo

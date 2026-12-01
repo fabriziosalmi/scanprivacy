@@ -32,15 +32,30 @@ def md_escape(value: Any) -> Any:
     control characters become one space, so a value cannot start a heading, a list or a fence.
     Characters that open emphasis, code, links, HTML, entities or table cells are backslash-escaped.
     An underscore is escaped only where it could open or close emphasis (not inside a word), which
-    keeps `utm_source` readable. `://` is split so a renderer does not turn the text into a link.
+    keeps `utm_source` readable. An address becomes a code span: no renderer turns it into a link,
+    and it reads, and copies, exactly as it is. (Inside a table a pipe would still split the cell,
+    so an address carrying one is escaped like the rest, and its `://` broken.)
     """
     if not isinstance(value, str) or isinstance(value, Trusted):
         return value
     text = _CONTROL.sub(" ", value)
+    if "://" in text and "|" not in text:
+        return md_code(text)
     text = _STRUCTURAL.sub(lambda m: "\\" + m.group(0), text)
     text = _UNDERSCORE.sub(lambda m: "\\_", text)
     text = text.replace("://", ":\\/\\/")
     return text
+
+
+def md_in_code(value: Any) -> Any:
+    """`value` for a place that is already inside a code span of the catalogue text.
+
+    Backslashes are printed there, not interpreted, so nothing is escaped: only what could end the
+    span or the line is removed.
+    """
+    if not isinstance(value, str) or isinstance(value, Trusted):
+        return value
+    return _CONTROL.sub(" ", value).replace("`", "\u2035")
 
 
 def md_code(value: Any) -> str:
