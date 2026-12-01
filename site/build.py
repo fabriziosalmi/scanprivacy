@@ -31,7 +31,8 @@ from urllib.parse import quote
 import markdown
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import report_page  # noqa: E402 (a sibling file: this directory is not a package)
+import report_page  # noqa: E402 (sibling files: this directory is not a package)
+import rule_page  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = "https://github.com/fabriziosalmi/scanprivacy"
@@ -384,18 +385,6 @@ def render_markdown(text: str, lang: str = "en") -> tuple[str, str, list[dict]]:
     return title, body, md.toc_tokens
 
 
-def _severity_pills(body: str) -> str:
-    """Severity as a labelled pill: the word is the information, the colour only helps."""
-    for name in SEVERITIES:
-        body = body.replace(f"<td>{name}</td>", f'<td><span class="sev sev-{name}">{name.capitalize()}</span></td>')
-    return body
-
-
-def _rule_anchors(body: str) -> str:
-    """Each row of the catalogue can be linked to by its rule id."""
-    return re.sub(r"<tr>(\s*<td>(?:<code>)?(PM-[A-Z]+-\d+)(?:</code>)?</td>)", r'<tr id="\2">\1', body)
-
-
 def _toc(tokens: list[dict], findings: dict[str, tuple[str, str]] | None = None) -> str:
     """`findings` maps an anchor to a rule id and a severity: those entries take two short lines."""
 
@@ -718,7 +707,7 @@ def build(out: Path, example_dir: Path | None = None, contact_email: str = "") -
     for stem in ordered:
         title, body, tokens = render_markdown(sources[stem].read_text(encoding="utf-8"))
         if stem == "rules":
-            body = _rule_anchors(_severity_pills(body))
+            title, body, tokens = "Rule catalogue", rule_page.render(rule_page.load(), SOURCE), []
         nav_items = [(f"/docs/{s}.html" if s != "index" else "/docs/", DOC_LABELS.get(s, s.title()), s == stem) for s in ordered]
         shell = _docs_shell(nav_items, "Documentation", body, _toc(tokens), wide=(stem == "rules"))
         rel = f"docs/{stem}.html" if stem != "index" else "docs/index.html"

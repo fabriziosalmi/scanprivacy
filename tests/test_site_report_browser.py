@@ -190,5 +190,5 @@ def test_a_rule_link_lands_on_its_row_below_the_header(visit, site):
     page.goto(site + "/example/", wait_until="networkidle")
     page.locator(".finding-rule").first.click()
     page.wait_for_load_state("networkidle")
-    row = page.locator("tr:target")
+    row = page.locator(".rule:target[open]")
     assert row.count() == 1 and row.bounding_box()["y"] >= 56

@@ -152,7 +152,7 @@ def test_markup_chosen_by_the_scanned_site_stays_text():
 def test_every_rule_link_has_a_row_to_land_on(tmp_path):
     out = tmp_path / "site"
     site_build.build(out)
-    rows = set(re.findall(r'<tr id="(PM-[A-Z]+-\d+)">', (out / "docs" / "rules.html").read_text(encoding="utf-8")))
+    rows = set(re.findall(r'<details class="rule" id="(PM-[A-Z]+-\d+)"', (out / "docs" / "rules.html").read_text(encoding="utf-8")))
     _, after, _ = _arranged("en")
     linked = set(re.findall(r'href="/docs/rules.html#([^"]+)"', after))
     assert len(rows) == 31 and linked and linked <= rows

@@ -27,6 +27,61 @@
     if (pre.scrollWidth > pre.clientWidth) pre.tabIndex = 0;
   }
 
+  // The rule catalogue. Without this every rule is on the page, and a link to one still lands on it.
+  const rules = document.querySelector(".rules");
+  if (rules) {
+    const all = [...rules.children];
+    const bar = document.createElement("div");
+    bar.className = "rule-filter";
+    bar.setAttribute("role", "search");
+    const input = document.createElement("input");
+    input.type = "search";
+    input.placeholder = "Search by id, title, law or remedy";
+    input.setAttribute("aria-label", "Search the rules");
+    const count = document.createElement("p");
+    count.className = "rule-count";
+    count.setAttribute("role", "status");
+    let severity = "";
+    const text = new Map(all.map((rule) => [rule, rule.textContent.toLowerCase()]));
+    const apply = () => {
+      const words = input.value.toLowerCase().split(/\s+/).filter(Boolean);
+      let shown = 0;
+      for (const rule of all) {
+        const fits = (!severity || rule.dataset.severity === severity) && words.every((w) => text.get(rule).includes(w));
+        rule.hidden = !fits;
+        shown += fits;
+      }
+      count.textContent = shown === all.length ? `${shown} rules` : `${shown} of ${all.length} rules`;
+    };
+    const buttons = ["", "critical", "high", "medium", "low", "info"].map((name) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      const total = all.filter((rule) => !name || rule.dataset.severity === name).length;
+      button.textContent = `${name ? name[0].toUpperCase() + name.slice(1) : "All"} ${total}`;
+      button.setAttribute("aria-pressed", String(!name));
+      button.addEventListener("click", () => {
+        severity = name;
+        for (const other of buttons) other.setAttribute("aria-pressed", String(other === button));
+        apply();
+      });
+      return button;
+    });
+    input.addEventListener("input", apply);
+    bar.append(input, ...buttons, count);
+    rules.before(bar);
+    apply();
+    const open = () => {
+      const rule = location.hash && all.find((r) => r.id === location.hash.slice(1));
+      if (!rule) return;
+      input.value = "";
+      buttons[0].click();
+      rule.open = true;
+      rule.scrollIntoView();
+    };
+    addEventListener("hashchange", open);
+    open();
+  }
+
   if (!navigator.clipboard) return;
   const italian = document.documentElement.lang === "it";
   const words = italian
