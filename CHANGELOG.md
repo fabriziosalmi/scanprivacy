@@ -4,7 +4,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 
 ## [Unreleased]
 
-- A request the browser never sends is no longer reported as a contact. A page whose Content-Security-Policy blocked a third-party script was reported as contacting that company, with consent and transfer findings (grade F for a request that never left the browser). Refused requests (`csp`, `mixed-content`) are now listed in the evidence under `refused_requests` and not counted. Answers the browser rejects (CORS, X-Frame-Options) did reach the other side and still count, and so does a host that answers with a redirect the browser then refuses, or that has not answered when the visit ends: both were missed. This holds for the command line and the GitHub Action. In the HTTP API, which holds every request to judge it, a blocked request is still listed as a contact.
+- A contact is what left the browser, as its network stack reports it. A request that was only announced is no longer listed: one refused by the page's Content-Security-Policy or as mixed content (kept in the evidence under `refused_requests`), one queued for the whole visit on a slow page, one held by the page's service worker. A page whose policy blocked a third-party script was reported as contacting that company. Requests that left and got no answer are now listed: still in flight when the visit ends, or answered with a redirect the browser refused. This holds for the command line and the GitHub Action. In the HTTP API, which holds every request to judge it, and in frames of another site, a blocked request is still listed as a contact.
 
 ## [0.1.7]
 
