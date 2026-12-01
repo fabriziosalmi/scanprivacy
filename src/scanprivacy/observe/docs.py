@@ -82,7 +82,13 @@ ART13_ELEMENTS: dict[str, re.Pattern[str]] = {
         r"why\s+we\s+(?:process|collect|use)|"
         r"why\s+(?:it\s+is|they\s+are|(?:personal\s+)?(?:data|information)\s+(?:is|are))\s+"
         r"(?:processed|collected|used)|"
-        r"zwecke\s+der\s+verarbeitung",
+        r"zwecke\s+der\s+verarbeitung|"
+        # the purpose said as what the data is used for, without the word
+        # Each form needs its subject, or terms of use and ordinary prose match.
+        r"\b(?:data|information|address|logs?|it|they)\s+(?:is|are)\s+used\s+only\s+to\b|"
+        r"\bto\s+serve\s+(?:it\s+and\s+protect\b|the\s+(?:page|site)(?=\s*(?:[.,;:]|and\s+(?:to\s+)?protect|$)))|"
+        r"\b(?:dat[oi]|indirizzo\s+ip|informazioni|log)\s+(?:è|e'|sono|viene|vengono)\s+usat[oiae]\s+solo\s+per\b|"
+        r"\bper\s+erogare\s+(?:la\s+pagina|il\s+sito)\b",
         re.I,
     ),
     "legal_basis": re.compile(
@@ -97,7 +103,13 @@ ART13_ELEMENTS: dict[str, re.Pattern[str]] = {
         # recipients without the word. Bare "third party" is deliberately not
         # here: it also means third-party cookies and links.
         r"service\s+providers?|sub-?processors?|contractors?|vendors?|"
-        r"soggetti\s+terzi|fornitori\s+di\s+servizi|comunicat[oi]\s+a\b",
+        r"soggetti\s+terzi|fornitori\s+di\s+servizi|comunicat[oi]\s+a\b|"
+        # a static site's whole list of recipients is often one sentence naming who hosts it
+        # The subject has to be this site: "links to websites hosted by others" is boilerplate.
+        r"\b(?:(?:this|the|these|our)\s+(?:\w+\s+)?(?:web)?(?:sites?|pages?)|it)\s+(?:is|are)\s+"
+        r"(?:hosted|served)\s+by\b(?!\s+(?:this|the\s+same|our|my\b|us\b|ourselves))|"
+        r"\b(?:(?:il|questo|il\s+presente)\s+(?:nostro\s+)?sito(?:\s+web)?|la\s+pagina|le\s+pagine)\s+"
+        r"(?:è|e'|sono)\s+ospitat[oiae]\s+(?:da|su)\b(?!\s+(?:questo|nostr|noi\b|un\s+nostro|lo\s+stesso))",
         re.I,
     ),
     "transfers": re.compile(
