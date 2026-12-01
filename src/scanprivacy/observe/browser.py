@@ -133,6 +133,14 @@ class BrowserUnavailable(RuntimeError):
     """
 
 
+# Why Chromium reports a request it never sent: the page's own Content-Security-Policy, or
+# mixed-content blocking. Nothing reaches the other host, so there is no contact to report.
+# Measured against a server that records what arrives (tests/test_refused_requests.py). Other
+# failures stay evidence: with a refused answer (CORS, X-Frame-Options, frame-ancestors) or a
+# network error the browser did try, and the other side may well have seen it.
+NEVER_SENT = frozenset({"csp", "mixed-content"})
+
+
 async def launch_browser(playwright, **kwargs):
     """Start Chromium, or explain what to do about it.
 
@@ -263,6 +271,9 @@ class Observation:
     ai_markers: list[str] = field(default_factory=list)
     html_len: int = 0
     html: str = field(default="", repr=False)
+    refused_requests: list[dict[str, str]] = field(default_factory=list)
+    """Requests the page asks for and the browser never sends, with the reason (`csp`,
+    `mixed-content`). Kept as evidence, and not counted as contacts."""
     blocked_requests: list[dict[str, str]] = field(default_factory=list)
     """Requests the context refused to send because their host did not resolve to
     public addresses only. Empty unless `Settings.guard_requests` is on."""
@@ -376,6 +387,7 @@ async def observe_in_context(context, url: str, settings: Settings = DEFAULTS) -
     page: Page = await context.new_page()
 
     requests: list[Request] = []
+    refused: list[dict[str, str]] = []
     t0 = time.monotonic()
 
     # Declared before the recorders that append to it: losing one entry beats
@@ -471,10 +483,14 @@ async def observe_in_context(context, url: str, settings: Settings = DEFAULTS) -
             listener_failures.append(f"response_listener: {type(exc).__name__}")
 
     def on_request_failed(req: Any) -> None:
-        # A blocked or failed request still proves the page *tried* to contact
-        # the host; legally that is an attempted transfer, and it belongs in
-        # the evidence.
+        # A failed request still proves the browser *tried* to contact the host,
+        # and belongs in the evidence. One the browser refused to send does not.
         try:
+            if req.failure in NEVER_SENT:
+                entry = {"url": req.url, "reason": req.failure}
+                if entry not in refused and len(refused) < settings.max_subresources:
+                    refused.append(entry)
+                return
             depth, frame_url = _frame_origin(req)
             _record(req.url, req.method, req.resource_type, None, None, True, None, depth, frame_url)
         except Exception as exc:
@@ -639,6 +655,7 @@ async def observe_in_context(context, url: str, settings: Settings = DEFAULTS) -
         obs.error = f"{type(e).__name__}: {e}"
     finally:
         obs.probe_failures.extend(listener_failures)
+        obs.refused_requests = refused
         await page.close()
     obs.blocked_requests = blocked_requests(page.context)
     return obs
@@ -657,6 +674,7 @@ def obs_to_dict(obs: Observation, include_html: bool = False) -> dict[str, Any]:
     d = asdict(obs)
     if not include_html:
         d.pop("html", None)
-    if not d.get("blocked_requests"):
-        d.pop("blocked_requests", None)  # keeps the evidence shape of every unguarded scan
+    for key in ("blocked_requests", "refused_requests"):
+        if not d.get(key):
+            d.pop(key, None)  # keeps the evidence shape of a scan with nothing to record there
     return d

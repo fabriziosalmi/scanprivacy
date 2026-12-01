@@ -4,6 +4,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 
 ## [Unreleased]
 
+- A request the browser never sends is no longer reported as a contact. A page whose Content-Security-Policy blocked a third-party script was reported as contacting that company, with consent and transfer findings (grade F for a request that never left the browser). Refused requests (`csp`, `mixed-content`) are now listed in the evidence under `refused_requests` and not counted. Answers the browser rejects (CORS, X-Frame-Options) did reach the other side and still count.
+
 ## [0.1.7]
 
 - A host the privacy notice names by its address is declared: `PM-DIS-01` no longer fires for a service the catalogue does not know when the notice writes its address ("an instance run by the publisher at umami.example.net"). Only the privacy or cookie notice counts, every observed host has to be written (or its bare domain), and a sentence that denies the host does not count.
