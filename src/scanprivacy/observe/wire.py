@@ -6,18 +6,31 @@ three nothing reaches the other host, and a report that lists it names a company
 nothing. The headers leaving are a separate event of the DevTools protocol, and that event is what
 this class records.
 
-It only ever answers for what it saw. Frames of another site run in processes of their own, which a
-page session does not see: about those it says nothing, and the caller keeps the reading it has.
+It answers only for what it can see, which is the page and the frames that share its process. A
+service worker, a shared worker, a popup or a prerendered page send on targets of their own, so a
+request that looks refused here may have left there: once any of them exists, nothing can be said
+to have never left, and the caller keeps the reading it has. The same when anything here fails.
 """
 
 from __future__ import annotations
 
+import asyncio
 from typing import Any
 from urllib.parse import urlsplit, urlunsplit
 
+TIMEOUT_S = 5.0
+_ENABLE = {"maxTotalBufferSize": 1024, "maxResourceBufferSize": 1024}  # headers only, no bodies
+# Targets whose traffic is the page's own, as seen from this session or reported by the page's events.
+_OWN = frozenset({"iframe", "worker", "tab", "browser", "webview"})
+
+
+def _host(url: str) -> str:
+    return urlsplit(url).netloc.rpartition("@")[2].lower()
+
 
 def _bare(url: str) -> str:
-    return urlunsplit(urlsplit(url)._replace(fragment=""))
+    """The address as it is sent: without the fragment, the user name and the password."""
+    return urlunsplit(urlsplit(url)._replace(fragment="", netloc=_host(url)))
 
 
 class Wire:
@@ -25,14 +38,27 @@ class Wire:
         self._session: Any = None
         self._announced: dict[str, set[str]] = {}  # address -> ids of the requests for it
         self._left: dict[str, set[str]] = {}  # request id -> hosts its headers were sent to
+        self._sockets: set[str] = set()  # hosts asked for a WebSocket, which is not a request
+        self._target: str | None = None
+        self._group: str | None = None
+        self._unseen = False
+        self._settled = False
 
     async def attach(self, context: Any, page: Any) -> "Wire":
+        await asyncio.wait_for(self._attach(context, page), TIMEOUT_S)
+        return self
+
+    async def _attach(self, context: Any, page: Any) -> None:
         self._session = await context.new_cdp_session(page)
+        info = (await self._session.send("Target.getTargetInfo"))["targetInfo"]
+        self._target, self._group = info["targetId"], info.get("browserContextId")
         self._session.on("Network.requestWillBeSent", self._on_announced)
         self._session.on("Network.requestWillBeSentExtraInfo", self._on_left)
-        # no response bodies: this session only listens to headers
-        await self._session.send("Network.enable", {"maxTotalBufferSize": 1024, "maxResourceBufferSize": 1024})
-        return self
+        self._session.on("Network.webSocketCreated", self._on_socket)
+        self._session.on("Target.targetCreated", self._on_target)
+        await self._session.send("Network.enable", _ENABLE)
+        # lists the targets that exist, then every one that comes: one that ends early is not missed
+        await self._session.send("Target.setDiscoverTargets", {"discover": True})
 
     def _on_announced(self, event: dict[str, Any]) -> None:
         url = event["request"]["url"]
@@ -44,16 +70,28 @@ class Wire:
         host = headers.get(":authority") or headers.get("host") or ""
         self._left.setdefault(event["requestId"], set()).add(host.lower())
 
+    def _on_socket(self, event: dict[str, Any]) -> None:
+        self._sockets.add(_host(event.get("url") or ""))
+
+    def _on_target(self, event: dict[str, Any]) -> None:
+        info = event.get("targetInfo") or {}
+        mine = info.get("browserContextId") == self._group
+        if mine and info.get("targetId") != self._target and info.get("type") not in _OWN:
+            self._unseen = True
+
     async def settle(self) -> None:
         """Wait for the events already emitted: a command is answered after them."""
-        await self._session.send("Network.enable", {"maxTotalBufferSize": 1024, "maxResourceBufferSize": 1024})
-
-    def saw(self, url: str) -> bool:
-        """Whether this request was announced on a session that also reports what leaves."""
-        return _bare(url) in self._announced
+        await asyncio.wait_for(self._session.send("Network.enable", _ENABLE), TIMEOUT_S)
+        self._settled = True
 
     def left(self, url: str) -> bool:
         """Whether a request for this address was sent. The host is compared because a chain of
         redirects shares one id, and only some of its hops may have left."""
-        host = urlsplit(url).netloc.rpartition("@")[2].lower()
+        host = _host(url)
         return any(host in self._left.get(request, ()) for request in self._announced.get(_bare(url), ()))
+
+    def never_left(self, url: str) -> bool:
+        """Whether nothing can have left for this address: announced here, not sent here, and nothing
+        else in the visit could have sent it. Not the opposite of `left`: usually neither is known."""
+        seen = self._settled and not self._unseen and _bare(url) in self._announced
+        return seen and not self.left(url) and _host(url) not in self._sockets

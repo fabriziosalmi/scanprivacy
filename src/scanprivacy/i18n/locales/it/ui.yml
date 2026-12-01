@@ -542,7 +542,7 @@ record:
     scan_budget_s: budget per scansione (s)
     robots_respected: robots.txt rispettato
     max_documents: documenti massimi letti
-    max_requests_recorded: richieste registrate massime
+    max_requests_recorded: numero massimo di richieste registrate, oltre alla prima di ogni altro host
   engine:
     engine: motore
     python: python
