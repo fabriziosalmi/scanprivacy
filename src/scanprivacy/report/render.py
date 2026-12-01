@@ -14,6 +14,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Any
+from urllib.parse import urlsplit
 
 from ..core.models import Finding, RemediationRef, ScanResult, VerificationStep
 from ..i18n.escaping import Trusted
@@ -229,7 +230,8 @@ def render_finding(finding: Finding, t: Translator) -> RenderedFinding:
         owner=t.label(finding.owner),
         owner_value=finding.owner.value,
         secondary_owners=[t.label(o) for o in finding.secondary_owners],
-        domains=list(finding.domains),
+        # areas in the reader's language; an area without a label is shown as its identifier
+        domains=[t.maybe(f"area.{d}") or d for d in finding.domains],
         quick_win=finding.quick_win,
         references=t.references(finding.references),
         controls=[
@@ -447,6 +449,22 @@ def _stability(result: ScanResult, t: Translator, titles: dict[str, str]) -> dic
     }
 
 
+def observed_name(result: ScanResult) -> str:
+    """What the report is about, as its title says it: the host that was observed, with the path
+    when the scan started below the root, and without a leading `www.`.
+
+    The registrable domain is used to classify first and third parties, and was used here too, so a
+    scan of `chat.example.com` was headed "example.com": a claim about a whole domain from a look at
+    one host. Falls back to the registrable domain for stored results that lack a usable address.
+    """
+    parts = urlsplit(result.final_url or result.url or "")
+    host = (parts.netloc or "").lower().removeprefix("www.")
+    if not host:
+        return (result.site or {}).get("domain") or result.url
+    path = parts.path.strip("/")
+    return f"{host}/{path}" if path else host
+
+
 def render_scan(result: ScanResult, t: Translator) -> RenderedScan:
     findings = [render_finding(f, t) for f in result.sorted_findings]
     verdict = result.verdict
@@ -465,7 +483,7 @@ def render_scan(result: ScanResult, t: Translator) -> RenderedScan:
         scan_id=result.scan_id,
         url=result.url,
         final_url=result.final_url,
-        domain=(result.site or {}).get("domain", result.url),
+        domain=observed_name(result),
         started_at=result.started_at,
         grade=verdict.grade.value if verdict else "?",
         conformant=bool(verdict and verdict.conformant),
