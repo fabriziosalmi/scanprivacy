@@ -54,6 +54,13 @@ def test_a_value_this_build_does_not_know_is_kept_as_recorded():
     assert "a_scope_from_the_future" in json.dumps(scan_from_dict(data).to_dict(), default=str)
 
 
+@pytest.mark.parametrize("odd", ["oops", ["a"], ["ab"]])
+def test_values_that_are_not_a_mapping_are_loaded_as_they_are(odd):
+    data = json.loads(json.dumps(_helpers._synthetic_result().to_dict(), default=str))
+    data["findings"][0]["params"] = odd
+    assert scan_from_dict(data).findings[0].params == odd
+
+
 def test_the_digests_still_verify_after_a_round_trip():
     from scanprivacy.report.record import canonical_digest
 

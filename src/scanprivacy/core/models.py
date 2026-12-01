@@ -253,6 +253,8 @@ _ENUM_FIELDS: dict[str, type[StrEnum]] = {
 def _typed(values: dict) -> dict:
     """`values` with the enum fields back to their type. A value this build does not know stays a
     string: it is shown as recorded rather than turned into something it is not."""
+    if not isinstance(values, dict):  # hand-edited input is shown as it is, not refused
+        return values
     out = dict(values)
     for key, enum in _ENUM_FIELDS.items():
         value = out.get(key)
