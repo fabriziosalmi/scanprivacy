@@ -4,6 +4,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 
 ## [Unreleased]
 
+## [0.1.5]
+
+- **Behaviour change:** verifying a keyless signature with `verify-attestation` now requires both `--identity` and `--oidc-issuer`. Left out, it used to accept any signer. Artefact names inside a statement must be plain file names beside it.
+- Reports no longer use emoji or long dashes. The API builds PDFs off the event loop and sanitises the download file name.
+
 - Observation: a service worker registration and the caches of the Cache API are storage on the visitor's device and are now listed, with their own verification steps. They were missed.
 - AI component: `PM-AI-01` now requires something the page loads or builds (a script or frame from such a service, an element or custom element named as one). Words in an article, a code sample or a link are no longer taken for a chatbot.
 - PDF: on macOS the libraries installed by Homebrew are found without setting any variable (a Python downloaded by `uv` does not search there). When they cannot be loaded, a run that asks for `--pdf` now stops before scanning, with an instruction and exit code 3, instead of failing after the scan with a traceback and exit code 1, the same code as a site that is not conformant.
