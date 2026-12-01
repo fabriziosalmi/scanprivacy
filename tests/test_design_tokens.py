@@ -64,6 +64,15 @@ def test_the_report_uses_the_light_values_of_the_same_palette():
         assert report[name] == TOKENS[name][0], f"--{name} differs between the site and the report"
 
 
+def test_the_fallback_without_light_dark_is_the_same_palette():
+    """Older browsers get the colours from the media query; they must not drift."""
+    block = SITE_CSS.split("@supports not (color: light-dark(")[1].split("\n}\n")[0]
+    light, dark = block.split("@media (prefers-color-scheme: dark)")
+    for scheme, text in ((0, light), (1, dark)):
+        plain = {m.group(1): m.group(2).lower() for m in re.finditer(r"--([\w-]+):\s*(#[0-9a-fA-F]{6})", text)}
+        assert plain == {name: pair[scheme] for name, pair in TOKENS.items()}
+
+
 def test_text_is_sized_in_rem_so_it_follows_the_users_setting():
     body = SITE_CSS.split("/* ---------- typography")[1]
     assert not re.search(r"font-size:\s*\d+(\.\d+)?px", body), "a font size is in px"

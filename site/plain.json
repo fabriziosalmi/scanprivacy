@@ -1,0 +1,114 @@
+{
+  "_fallback": {
+    "en": "A point the full report explains, with its proof.",
+    "it": "Un punto che il rapporto completo spiega, con le prove."
+  },
+  "PM-AI-01": {
+    "en": "Visitors may be talking to an automated assistant without being told.",
+    "it": "Chi visita potrebbe parlare con un assistente automatico senza che nessuno glielo dica."
+  },
+  "PM-CNS-01": {
+    "en": "A service that needs the visitor's permission starts before they give it.",
+    "it": "Un servizio che richiede il permesso di chi visita parte prima di averlo."
+  },
+  "PM-CNS-02": {
+    "en": "The site uses services that need permission, and no way to give or refuse it was found.",
+    "it": "Il sito usa servizi che richiedono il permesso, e non risulta alcun modo per darlo o negarlo."
+  },
+  "PM-CNS-03": {
+    "en": "There is a cookie banner, but tracking starts before the visitor chooses.",
+    "it": "Il banner c'è, ma il tracciamento parte prima che il visitatore scelga."
+  },
+  "PM-COK-01": {
+    "en": "A tracking cookie is placed on the visitor's device before any choice.",
+    "it": "Un cookie di tracciamento finisce sul dispositivo di chi visita prima di qualunque scelta."
+  },
+  "PM-COK-02": {
+    "en": "A cookie is saved on arrival and its purpose cannot be told from outside. Your notice should explain it.",
+    "it": "All'arrivo viene salvato un cookie di cui da fuori non si capisce lo scopo. L'informativa dovrebbe spiegarlo."
+  },
+  "PM-COK-03": {
+    "en": "A cookie could also travel over an unprotected connection.",
+    "it": "Un cookie potrebbe viaggiare anche su una connessione non protetta."
+  },
+  "PM-COK-04": {
+    "en": "A cookie is also sent when the request starts from another website.",
+    "it": "Un cookie viene inviato anche quando la richiesta parte da un altro sito."
+  },
+  "PM-COST-01": {
+    "en": "You may be paying for a security certificate that also exists for free. This is not a privacy problem.",
+    "it": "Forse stai pagando un certificato di sicurezza che esiste anche gratis. Non è un problema di privacy."
+  },
+  "PM-DIS-01": {
+    "en": "A company receives visitors' data, but your privacy notice does not name it.",
+    "it": "Un'azienda riceve dati di chi visita, ma la tua informativa non la nomina."
+  },
+  "PM-DOC-01": {
+    "en": "Visitors cannot find a readable privacy notice.",
+    "it": "Chi visita non trova un'informativa privacy leggibile."
+  },
+  "PM-DOC-02": {
+    "en": "The privacy notice seems to lack some information the law asks for.",
+    "it": "All'informativa sembrano mancare alcune informazioni richieste dalla legge."
+  },
+  "PM-DOC-03": {
+    "en": "Things are saved on the visitor's device and your documents do not fully explain them.",
+    "it": "Sul dispositivo di chi visita si salva qualcosa che i tuoi documenti non spiegano per intero."
+  },
+  "PM-DPIA-01": {
+    "en": "The way the site handles data may call for a formal impact assessment. Someone who knows your business has to decide.",
+    "it": "Il modo in cui il sito tratta i dati può richiedere una valutazione d'impatto. A deciderlo è chi conosce la tua attività."
+  },
+  "PM-FRM-01": {
+    "en": "What people type into a form goes to another domain, which may belong to another company.",
+    "it": "Quello che si scrive in un modulo va a un altro dominio, che può essere di un'altra azienda."
+  },
+  "PM-IAM-01": {
+    "en": "The cookie that keeps people signed in can be read by any script on the page.",
+    "it": "Il cookie che tiene collegato l'utente può essere letto da qualunque script della pagina."
+  },
+  "PM-IAM-02": {
+    "en": "The cookie that keeps people signed in could travel unprotected.",
+    "it": "Il cookie che tiene collegato l'utente potrebbe viaggiare senza protezione."
+  },
+  "PM-IAM-03": {
+    "en": "A password typed on this page travels unprotected.",
+    "it": "Una password scritta in questa pagina viaggia senza protezione."
+  },
+  "PM-IAM-04": {
+    "en": "Passwords are sent to another domain, which may belong to another company.",
+    "it": "Le password vengono inviate a un altro dominio, che può essere di un'altra azienda."
+  },
+  "PM-IAM-05": {
+    "en": "Another website could put your sign-in page inside its own and deceive users.",
+    "it": "Un altro sito potrebbe inglobare la tua pagina di accesso e ingannare gli utenti."
+  },
+  "PM-SEC-01": {
+    "en": "The site does not tell browsers to always use the protected connection.",
+    "it": "Il sito non chiede ai browser di usare sempre la connessione protetta."
+  },
+  "PM-SEC-02": {
+    "en": "Other companies may learn which of your pages a visitor was reading.",
+    "it": "Altre aziende possono venire a sapere quale tua pagina stava leggendo chi visita."
+  },
+  "PM-SEC-03": {
+    "en": "A safety net is missing: the browser would not stop an unwanted script from sending data elsewhere.",
+    "it": "Manca una rete di sicurezza: il browser non impedirebbe a uno script indesiderato di inviare dati altrove."
+  },
+  "PM-STO-01": {
+    "en": "A tracking identifier is saved on the visitor's device before any choice.",
+    "it": "Un identificativo di tracciamento viene salvato sul dispositivo di chi visita prima di qualunque scelta."
+  },
+  "PM-STO-02": {
+    "en": "Something is saved on the visitor's device and its purpose cannot be told from outside. It should be checked and documented.",
+    "it": "Qualcosa viene salvato sul dispositivo di chi visita e da fuori non se ne capisce lo scopo. Va controllato e documentato."
+  },
+  "PM-TRF-01": {
+    "en": "As soon as the page opens, visitors' data reaches a company outside the European Economic Area.",
+    "it": "Appena si apre la pagina, dati di chi visita arrivano a un'azienda fuori dallo Spazio Economico Europeo."
+  },
+  "PM-TRF-02": {
+    "en": "A company outside the European Economic Area helps deliver your pages. No consent is needed, but it belongs in the privacy notice.",
+    "it": "Un'azienda fuori dallo Spazio Economico Europeo aiuta a far arrivare le tue pagine. Non serve il consenso, ma va indicata nell'informativa."
+  }
+}

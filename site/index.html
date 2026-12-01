@@ -1,198 +1,281 @@
 <div class="frame">
   <section class="hero{{HERO_CLASS}}" aria-labelledby="top">
-    <div>
-      <p class="eyebrow">Open source privacy conformance engine</p>
-      <h1 id="top">What a website does before the visitor says yes.</h1>
-      <p class="lede">scanprivacy loads a page the way a first-time visitor would and records every request, cookie and storage write. It reports what it saw against GDPR, ePrivacy and the AI Act, and every finding carries the evidence behind it. It never clicks, logs in or accepts anything.</p>
-      <div class="install">
-<pre data-copy><code>pipx install scanprivacy
-scanprivacy install-browser
-scanprivacy scan https://example.org --pdf report.pdf --json evidence.json</code></pre>
-      </div>
+    <div class="hero-text">
+      <p class="eyebrow">Privacy check · GDPR, ePrivacy, AI Act</p>
+      <h1 id="top">What your website does <em class="pivot">before</em> a visitor says yes.</h1>
+      <p class="lede">Your site may contact other companies and write cookies before anyone accepts. scanprivacy checks what actually happens and shows you the proof.</p>
       <p class="actions">
-        <a class="button" href="/docs/quickstart.html">Read the quickstart</a>
+        <a class="button" href="#consulting">Ask me to check your site</a>
         {{EXAMPLE_LINK}}
-        <a href="https://github.com/fabriziosalmi/scanprivacy">Source on GitHub</a>
       </p>
     </div>
     {{SPECIMEN}}
+    <p class="hero-note">The software is free and open source. This page sets no cookies and loads nothing from other websites.</p>
   </section>
+
+  <dl class="strip">
+    <div>
+      <dt>It only observes</dt>
+      <dd>It never clicks, logs in or accepts anything.</dd>
+    </div>
+    <div>
+      <dt>Proof included</dt>
+      <dd>Each point shows what produced it.</dd>
+    </div>
+    <div>
+      <dt>One clear grade</dt>
+      <dd>From A to F, set by the most serious point.</dd>
+    </div>
+    <div>
+      <dt>English or Italian</dt>
+      <dd>The report, also as a PDF.</dd>
+    </div>
+  </dl>
 </div>
 
-<section class="section" aria-labelledby="first-load">
-  <div class="frame section-grid">
-    <h2 id="first-load">Before the first click</h2>
-    <div>
-      <p class="section-intro">A consent banner can look compliant while trackers fire milliseconds earlier. Observing a clean first visit exposes the sequence before any choice is made.</p>
-      <div class="diagram">
-        <p class="diagram-caption">Typical first load, no user interaction</p>
-        <ol class="timeline">
-          <li class="tl-step tl-ok">
-            <span class="tl-time">0 ms</span>
-            <span class="tl-body"><strong>HTML document loaded</strong> <code>GET /</code></span>
-            <span class="tl-tag">First party</span>
-          </li>
-          <li class="tl-step tl-critical">
-            <span class="tl-time">42 ms</span>
-            <span class="tl-body"><strong>Third-party script requested</strong> <code>googletagmanager.com</code></span>
-            <span class="sev sev-critical">PM-CNS-01</span>
-          </li>
-          <li class="tl-step tl-high">
-            <span class="tl-time">85 ms</span>
-            <span class="tl-body"><strong>Tracking cookie written</strong> <code>_ga</code></span>
-            <span class="sev sev-high">PM-COK-01</span>
-          </li>
-          <li class="tl-step tl-critical">
-            <span class="tl-time">140 ms</span>
-            <span class="tl-body"><strong>Consent banner appears</strong> <span>Choice arrives after data already left</span></span>
-            <span class="sev sev-critical">PM-CNS-03</span>
-          </li>
-        </ol>
-      </div>
+<section class="section" id="learn" aria-labelledby="learn-title">
+  <div class="frame">
+    <div class="section-head">
+      <p class="eyebrow">In plain words</p>
+      <h2 id="learn-title">Four questions it answers about your site</h2>
     </div>
+    <ul class="cards cards-4" role="list">
+      <li class="card">
+        <h3>Who hears about each visit?</h3>
+        <p>The list of other companies your page contacts as soon as it opens, and where they are based.</p>
+      </li>
+      <li class="card">
+        <h3>What is saved on the visitor's device?</h3>
+        <p>Cookies and similar memory written before any choice, and which of them can be recognised as tracking.</p>
+      </li>
+      <li class="card">
+        <h3>Does the cookie banner come in time?</h3>
+        <p>Whether measurement or advertising tools start before the visitor has had a chance to choose.</p>
+      </li>
+      <li class="card">
+        <h3>Does your privacy notice match what happens?</h3>
+        <p>Services that are active but not named in it, and required information the check could not find.</p>
+      </li>
+    </ul>
+    <p class="after-cards">It also looks at forms and sign-in pages, a few technical protections, and chat or AI components that appear without a notice.</p>
   </div>
 </section>
 
-<section class="section" aria-labelledby="observes">
-  <div class="frame section-grid">
-    <h2 id="observes">How it observes</h2>
-    <div class="stack">
-      <ol class="pipeline" aria-label="Four stages of a scan">
-        <li class="pipe-step">
-          <span class="pipe-num">01</span>
-          <strong>Input</strong>
-          <span>Any public URL. Nothing is installed on the site.</span>
+<section class="section section-wash" id="why" aria-labelledby="why-title">
+  <div class="frame">
+    <div class="section-head">
+      <p class="eyebrow">Why it matters</p>
+      <h2 id="why-title">A website can say one thing and do another</h2>
+    </div>
+    <ul class="points" role="list">
+      <li>
+        <h3>The choice belongs to the visitor</h3>
+        <p>For tools that are not needed to deliver the page, European rules generally ask for consent before they start, not after.</p>
+      </li>
+      <li>
+        <h3>A privacy notice is a statement of facts</h3>
+        <p>It says who receives data. If the site does something else, anyone who knows where to look can see the difference.</p>
+      </li>
+      <li>
+        <h3>Things get added and forgotten</h3>
+        <p>A theme, a plugin, an embedded video or an old advertising tag can bring in other companies long after anyone remembers why.</p>
+      </li>
+    </ul>
+  </div>
+</section>
+
+<section class="section" id="findings" aria-labelledby="findings-title">
+  <div class="frame">
+    <div class="section-head">
+      <p class="eyebrow">Reading the result</p>
+      <h2 id="findings-title">What a finding looks like</h2>
+      <p class="section-intro">Each point the check raises is called a finding. A banner can look right while tracking has already started, because the order of events is hard to see with the naked eye.</p>
+    </div>
+
+    <div class="diagram">
+      <p class="diagram-caption">An illustration of the order in which things can happen, not a real site</p>
+      <ol class="timeline" role="list">
+        <li class="tl-step tl-ok">
+          <span class="tl-time" aria-hidden="true">1</span>
+          <span class="tl-body"><strong>The page arrives</strong> <span>from your own website</span></span>
+          <span class="tl-tag">Your site</span>
         </li>
-        <li class="pipe-step">
-          <span class="pipe-num">02</span>
-          <strong>Observe</strong>
-          <span>One clean browser visit: requests, cookies, storage, headers, TLS and legal notices.</span>
+        <li class="tl-step tl-critical">
+          <span class="tl-time" aria-hidden="true">2</span>
+          <span class="tl-body"><strong>Another company's script is requested</strong> <span>for measurement or advertising</span></span>
+          <span class="sev sev-critical">Critical</span>
         </li>
-        <li class="pipe-step">
-          <span class="pipe-num">03</span>
-          <strong>Check</strong>
-          <span>Evaluates GDPR, ePrivacy and AI Act rules against what the notice declares.</span>
+        <li class="tl-step tl-high">
+          <span class="tl-time" aria-hidden="true">3</span>
+          <span class="tl-body"><strong>A tracking cookie is written</strong> <span>on the visitor's device</span></span>
+          <span class="sev sev-high">High</span>
         </li>
-        <li class="pipe-step">
-          <span class="pipe-num">04</span>
-          <strong>Report</strong>
-          <span>Fail-closed grade A to F, with verifiable evidence, reproduction steps and fixes.</span>
+        <li class="tl-step tl-critical">
+          <span class="tl-time" aria-hidden="true">4</span>
+          <span class="tl-body"><strong>Only now the banner appears</strong> <span>the data has already left</span></span>
+          <span class="sev sev-critical">Critical</span>
         </li>
       </ol>
-      <dl class="facts">
-        <div>
-          <dt>One visit, no choice</dt>
-          <dd>The page is loaded once, as a visitor who has neither accepted nor refused anything. What loads before that choice is what gets reported. The opt-in refusal pass is the only mode that touches a consent banner, and it writes a separate document.</dd>
-        </div>
-        <div>
-          <dt>Evidence first</dt>
-          <dd>Each finding lists the requests, cookies or headers that produced it, with steps to check it yourself using a browser and curl. A read that failed is a stated limit in the report, never an absence.</dd>
-        </div>
-        <div>
-          <dt>Polite by construction</dt>
-          <dd>It honours robots.txt, makes at most one page load per second to a host, never requests URLs that change state, and names its operator and a contact address in the User-Agent.</dd>
-        </div>
-        <div>
-          <dt>Reproducible</dt>
-          <dd>The JSON result carries digests of the observation and of the rules applied. <code>scanprivacy verify</code> recomputes them, and two results can be compared finding by finding with <code>scanprivacy diff</code>.</dd>
-        </div>
+    </div>
+
+    <p class="examples-note">Three examples of what the check can report. They are not taken from any particular site.</p>
+    <ul class="cards cards-3" role="list">
+      <li class="card finding">
+        <span class="sev sev-critical">Critical</span>
+        <h3>A tracking service starts before consent</h3>
+        <dl>
+          <dt>What it means</dt>
+          <dd>Opening the page is enough for a measurement or advertising service to receive data or write an identifier. A banner that appears later is too late.</dd>
+          <dt>What gets done</dt>
+          <dd>The service is held back until the visitor accepts, then the site is checked again with a clean browser.</dd>
+        </dl>
+      </li>
+      <li class="card finding">
+        <span class="sev sev-high">High</span>
+        <h3>A service is active but your privacy notice does not name it</h3>
+        <dl>
+          <dt>What it means</dt>
+          <dd>The page contacts a company that the published documents do not mention, so a reader cannot know that data reaches it.</dd>
+          <dt>What gets done</dt>
+          <dd>The service is removed, or named in the notice with its purpose and, if data leaves the European Economic Area, on what basis.</dd>
+        </dl>
+      </li>
+      <li class="card finding">
+        <span class="sev sev-high">High</span>
+        <h3>A form sends what people type to another company</h3>
+        <dl>
+          <dt>What it means</dt>
+          <dd>The form points to a different domain. That company has to be declared in the notice and, where it handles data for you, bound by an agreement. The check reads where the form would send and never submits it.</dd>
+          <dt>What gets done</dt>
+          <dd>The recipient is declared and its contract verified, or the data is collected on your own domain.</dd>
+        </dl>
+      </li>
+    </ul>
+
+    <div class="grades">
+      <h3>The grade, from A to F</h3>
+      <p>It is set by the most serious point found.</p>
+      <dl class="scale">
+        <div><dt class="grade grade-A">A</dt><dd>Nothing beyond informational notes</dd></div>
+        <div><dt class="grade grade-B">B</dt><dd>Only low severity points</dd></div>
+        <div><dt class="grade grade-C">C</dt><dd>Nothing worse than medium</dd></div>
+        <div><dt class="grade grade-D">D</dt><dd>At least one high severity point</dd></div>
+        <div><dt class="grade grade-F">F</dt><dd>At least one critical point</dd></div>
       </dl>
+      <p class="grades-note">If the page cannot be observed there is no grade: an unreachable site is not a clean site.</p>
     </div>
   </div>
 </section>
 
-<section class="section" aria-labelledby="outputs">
-  <div class="frame section-grid">
-    <h2 id="outputs">What you get</h2>
+<section class="section section-wash" id="report" aria-labelledby="report-title">
+  <div class="frame">
+    <div class="section-head">
+      <p class="eyebrow">The report</p>
+      <h2 id="report-title">The short answer first, the proof underneath</h2>
+      <p class="section-intro">The result is a report in English or Italian, with a PDF you can forward to whoever needs it.</p>
+    </div>
+    <ul class="cards cards-3" role="list">
+      <li class="card">
+        <h3>If you run the business</h3>
+        <p>One grade, how many points of each severity, and who should deal with them.</p>
+      </li>
+      <li class="card">
+        <h3>If you do marketing</h3>
+        <p>Which services start on their own when the page opens, so you can decide which are worth keeping.</p>
+      </li>
+      <li class="card">
+        <h3>If you are the DPO</h3>
+        <p>The recipients observed, whether the notice names them, the legal references and the evidence to keep on file.</p>
+      </li>
+    </ul>
+    {{REPORT_LINKS}}
+  </div>
+</section>
+
+<section class="section" id="consulting" aria-labelledby="consulting-title">
+  <div class="frame">
+    <div class="section-head">
+      <p class="eyebrow">Consulting</p>
+      <h2 id="consulting-title">Rather not deal with it yourself? I can check it and fix what I find</h2>
+      <p class="section-intro">I am Fabrizio Salmi and I wrote scanprivacy. I can run the check on your site, explain what it means without jargon and fix the technical problems.</p>
+    </div>
+
+    <ol class="steps" role="list">
+      <li>
+        <h3>I observe</h3>
+        <p>I check the public pages of your site. For this step the address is all I need.</p>
+      </li>
+      <li>
+        <h3>I explain</h3>
+        <p>We go through the report: what was seen, why it matters and who should act.</p>
+      </li>
+      <li>
+        <h3>I fix</h3>
+        <p>I fix what is technical. Then the same check shows what changed.</p>
+      </li>
+    </ol>
+
+    <div class="offer">
+      <div class="offer-who">
+        <h3>Why me</h3>
+        <ul class="plain-list">
+          <li>Author of scanprivacy and of <a href="https://github.com/fabriziosalmi">other open source projects</a></li>
+          <li>Infrastructure architect and engineer based in Genoa, Italy</li>
+          <li>More than 20 years designing, building and defending systems</li>
+          <li>Senior Solutions Architect at Borsa Italiana / Euronext, 2019 to 2025</li>
+          <li>Independent engineer and fractional CTO since 2026</li>
+          <li>Independent security researcher doing coordinated disclosure</li>
+        </ul>
+        <h3>What this is not</h3>
+        <p>It is not legal advice and not a certification. I deal with what your site does technically. For the legal assessment you need your DPO or a lawyer, and the report gives them facts to start from.</p>
+      </div>
+      {{CONTACT}}
+    </div>
+  </div>
+</section>
+
+<section class="section section-wash" id="faq" aria-labelledby="faq-title">
+  <div class="frame">
+    <div class="section-head">
+      <p class="eyebrow">Before you ask</p>
+      <h2 id="faq-title">Questions and answers</h2>
+    </div>
+    <div class="faq">
+      <details>
+        <summary>Is it free?</summary>
+        <p>The software is free and open source (AGPL-3.0): anyone can run it. Asking me to check and fix a site is separate work, which we talk about directly.</p>
+      </details>
+      <details>
+        <summary>Do you need passwords or access to my site?</summary>
+        <p>Not to observe: the check sees only public pages, like any visitor. Fixing does need access, agreed with whoever manages the site.</p>
+      </details>
+      <details>
+        <summary>Can the check break or change anything?</summary>
+        <p>It loads pages and reads what happens. It does not click, fill in forms, log in or accept anything, and it respects robots.txt. Only a separate mode, started on purpose, uses the documented refuse control of some consent tools.</p>
+      </details>
+      <details>
+        <summary>If the grade is good, am I compliant?</summary>
+        <p>Not necessarily. The grade covers what could be seen from outside, on the pages visited, at that moment. It does not see your contracts, your internal procedures or what happens once a visitor clicks or accepts something.</p>
+      </details>
+      <details>
+        <summary>Can it be wrong?</summary>
+        <p>Yes. One visit is a snapshot, and checks that read text, such as those on the privacy notice, can miss unusual wording. That is why every finding shows its evidence, so it can be verified.</p>
+      </details>
+      <details>
+        <summary>Does this site track me?</summary>
+        <p>No cookies, no analytics and no files from other websites. If you pick a language with the link at the top, that choice is saved in your browser, and only then. As with any website, whoever hosts it receives the technical data of your request: see the <a href="https://fabriziosalmi.github.io/privacy">privacy notice</a>.</p>
+      </details>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="developers" aria-labelledby="developers-title">
+  <div class="frame pointer">
     <div>
-      <div class="table-wrap" role="region" aria-label="Outputs, scrollable" tabindex="0">
-        <table>
-          <thead><tr><th scope="col">Output</th><th scope="col">Command</th><th scope="col">Use</th></tr></thead>
-          <tbody>
-            <tr><th scope="row">Report, PDF and Markdown</th><td><code>scan --pdf --md</code></td><td>English and Italian, with remediation steps for each finding.</td></tr>
-            <tr><th scope="row">Evidence, JSON</th><td><code>scan --json</code>, <code>verify</code>, <code>diff</code></td><td>The observation and the digests that make it checkable.</td></tr>
-            <tr><th scope="row">SARIF</th><td><code>sarif</code>, the GitHub Action</td><td>Findings in code scanning.</td></tr>
-            <tr><th scope="row">Badge, SVG</th><td><code>badge</code></td><td>The current grade for a README.</td></tr>
-            <tr><th scope="row">Signed attestation</th><td><code>attest</code>, <code>verify-attestation</code></td><td>Show that a report is the one that was published (cosign).</td></tr>
-            <tr><th scope="row">HTTP API</th><td><code>serve</code></td><td>Scans as a service, behind an API key.</td></tr>
-          </tbody>
-        </table>
-      </div>
+      <p class="eyebrow">For developers and technical teams</p>
+      <h2 id="developers-title">Run it yourself</h2>
+      <p class="section-intro">scanprivacy runs from the command line, in continuous integration or as an HTTP service.</p>
     </div>
-  </div>
-</section>
-
-<section class="section" aria-labelledby="evidence">
-  <div class="frame section-grid">
-    <h2 id="evidence">Evidence you can check</h2>
-    <div class="stack">
-      <p>A report is a claim about a site at one moment. The JSON result next to it holds what was observed, and the digests in it let anyone confirm that the report describes that evidence and that the same rules were applied.</p>
-      <ol class="chain" aria-label="Verification chain from observation to transparency log">
-        <li class="chain-node">
-          <strong>Observation</strong>
-          <code>evidence.json</code>
-        </li>
-        <li class="chain-node">
-          <strong>SHA-256 digests</strong>
-          <span>evidence, rules, knowledge</span>
-        </li>
-        <li class="chain-node">
-          <strong>in-toto statement</strong>
-          <span>binds PDF, SARIF, JSON</span>
-        </li>
-        <li class="chain-node">
-          <strong>Cosign + Rekor</strong>
-          <span>public transparency log</span>
-        </li>
-      </ol>
-      <pre data-copy><code>$ scanprivacy verify evidence.json
-evidence intact    : yes
-findings intact    : yes
-  declared         : 923abf4d7fb19067…
-  recomputed       : 923abf4d7fb19067…
-ruleset unchanged  : yes
-knowledge unchanged: yes</code></pre>
-      <p>The example report on this site is made by the engine each time the site is built, and its evidence file is published next to it.</p>
-    </div>
-  </div>
-</section>
-
-<section class="section" aria-labelledby="limits">
-  <div class="frame section-grid">
-    <h2 id="limits">Limits, stated</h2>
-    <div>
-      <ul class="plain-list">
-        <li>It observes once by default, from one place. A single visit is a photograph: two loads of the same page can differ, so <code>--repeat N</code> measures stability across loads and <code>diff</code> shows variance instead of hiding it.</li>
-        <li>The default pass expresses no consent, so what a site does after acceptance is not verified. The refusal pass covers refusal only, for the consent platforms it knows.</li>
-        <li>A scan covers one deployment. Sibling hosts the entry page links to are listed in the page plan and not followed.</li>
-        <li>Text-based checks, such as the Art. 13 elements of a privacy notice, can miss an unusual wording, which is why those findings carry lower confidence.</li>
-        <li>It is not legal advice and not a certification.</li>
-      </ul>
-      <p><a href="https://github.com/fabriziosalmi/scanprivacy/blob/main/README.md#known-limits-v01">Read the full list of known limits</a></p>
-    </div>
-  </div>
-</section>
-
-<section class="section" aria-labelledby="run">
-  <div class="frame section-grid">
-    <h2 id="run">Run it</h2>
-    <div class="stack">
-      <div>
-        <h3>In continuous integration</h3>
-<pre data-copy><code>- uses: fabriziosalmi/scanprivacy@v1
-  with:
-    url: https://www.example.org
-    fail-on: critical</code></pre>
-      </div>
-      <div>
-        <h3>As a service</h3>
-<pre data-copy><code>docker build -t scanprivacy .
-docker run --rm \
-  -e SCANPRIVACY_API_KEY="$(python -c 'import secrets;print(secrets.token_urlsafe(32))')" \
-  -e SCANPRIVACY_CONTACT=you@example.org \
-  -p 127.0.0.1:8099:8099 -v scanprivacy-data:/data scanprivacy</code></pre>
-        <p>It refuses to listen beyond loopback without an API key, because every request it makes reaches third parties in your name. Read <a href="/docs/deploy.html">Deployment</a> before exposing it.</p>
-      </div>
-    </div>
+    <p><a class="button button-quiet" href="/developers/">Install it, run it in CI and read the technical details</a></p>
   </div>
 </section>

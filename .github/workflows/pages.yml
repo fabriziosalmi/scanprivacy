@@ -63,12 +63,15 @@ jobs:
         continue-on-error: true
         env:
           SCANPRIVACY_CONTACT: abuse@scanprivacy.org
-        run: |
-          mkdir -p example
-          scanprivacy scan https://audiolibri.org --pages 3 \
-            --md example/report.md --pdf example/report.pdf --json example/evidence.json
+        # One observation, written in English and in Italian.
+        run: python site/make_example.py https://audiolibri.org example --pages 3
 
       - name: Build the site
+        env:
+          # A repository variable the owner sets. Unset, the site offers LinkedIn only.
+          SCANPRIVACY_SITE_EMAIL: ${{ vars.SITE_CONTACT_EMAIL }}
+          # The same for the VAT number in the footer.
+          SCANPRIVACY_SITE_VAT: ${{ vars.SITE_VAT_NUMBER }}
         run: python site/build.py _site --example example
 
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9  # v5.0.0

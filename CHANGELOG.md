@@ -4,6 +4,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 
 ## [Unreleased]
 
+- Site: the landing page exists in English and in Italian (`/it/`), written first for readers who are not technical, with a consulting section. Install, CI, method and limits are on their own pages (`/developers/`, `/it/sviluppatori/`). The report card gives each finding a plain sentence chosen by rule id (`site/plain.json`). A first visit to `/` from a browser whose first language is Italian goes to `/it/`; nothing is stored unless the visitor clicks the language link. The example report is observed once and published in both languages (`site/make_example.py`). The contact e-mail address comes from the `SITE_CONTACT_EMAIL` repository variable. The example report reads as findings, each with what to do first and its proof closed until asked for. The rule catalogue can be searched, and each rule opens to its meaning, its legal basis and what closes it.
+
 ## [0.1.8]
 
 - The report states its own scope correctly. "Stated limits" and "Method" said a single page was observed also when several were; they now say how many. The command that repeats the scan carries the page budget and the language that were used, quotes the address, and no longer has a sentence of prose among the commands.
