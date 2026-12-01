@@ -32,9 +32,22 @@ class _Page(HTMLParser):
         self.meta: dict[str, str] = {}
         self.lang = ""
         self.ids: set[str] = set()
+        self.properties: dict[str, list[str]] = {}
+        self.links: list[dict] = []
+        self.anchors: list[dict] = []
+        self.shape: list[tuple[str, str, str]] = []
+        self.tags: set[str] = set()
 
     def handle_starttag(self, tag, attrs):
         a = dict(attrs)
+        self.tags.add(tag)
+        self.shape.append((tag, a.get("class") or "", a.get("id") or ""))
+        if tag == "link":
+            self.links.append(a)
+        if tag == "a":
+            self.anchors.append(a)
+        if tag == "meta" and a.get("property"):
+            self.properties.setdefault(a["property"], []).append(a.get("content", ""))
         if tag == "html":
             self.lang = a.get("lang", "")
         if tag == "a" and a.get("href"):
@@ -59,7 +72,7 @@ def _parse(path: Path) -> _Page:
     return page
 
 
-def _example(tmp_path: Path, grade: str = "B") -> Path:
+def _example(tmp_path: Path, grade: str = "B", italian: bool = True) -> Path:
     example = tmp_path / "example"
     example.mkdir()
     (example / "report.md").write_text(
@@ -67,6 +80,13 @@ def _example(tmp_path: Path, grade: str = "B") -> Path:
         encoding="utf-8",
     )
     (example / "report.pdf").write_bytes(b"%PDF-1.4")
+    if italian:
+        (example / "report.it.md").write_text(
+            "# Verifica privacy di un sito\n\nPagina: https:\\/\\/example.org/\n\n"
+            "## Rilievi\n\n### Nessuna Content-Security-Policy\n\ntesto\n",
+            encoding="utf-8",
+        )
+        (example / "report.it.pdf").write_bytes(b"%PDF-1.4 it")
     (example / "evidence.json").write_text(
         json.dumps(
             {
@@ -126,7 +146,7 @@ def test_every_page_has_one_h1_one_main_a_language_and_both_colour_schemes(built
         name = str(page.relative_to(built))
         assert parsed.h1 == 1, f"{name} has {parsed.h1} h1"
         assert parsed.mains == 1, f"{name} has {parsed.mains} main landmarks"
-        assert parsed.lang == "en", name
+        assert parsed.lang == ("it" if name.startswith("it/") else "en"), name
         assert parsed.meta.get("color-scheme") == "light dark", name
         assert "main" in parsed.ids, f"{name} has no skip-link target"
 
@@ -175,9 +195,11 @@ def test_the_landing_page_summarises_the_example_when_there_is_one(built):
 def test_without_an_example_the_landing_page_has_no_specimen_and_no_dead_link(tmp_path):
     out = tmp_path / "site"
     site_build.build(out)
-    text = (out / "index.html").read_text(encoding="utf-8")
-    assert "{{" not in text and "/example/" not in text and "specimen" not in text
-    assert not (out / "example").exists()
+    for page in ("index.html", "it/index.html"):
+        text = (out / page).read_text(encoding="utf-8")
+        assert "{{" not in text and "specimen" not in text, page
+        assert "/example/" not in text and "/it/esempio/" not in text, page
+    assert not (out / "example").exists() and not (out / "it" / "esempio").exists()
     assert not list(out.rglob("evidence.json")) and not list(out.rglob("*.pdf"))
 
 
@@ -257,3 +279,237 @@ def test_every_page_links_the_shared_privacy_notice(built):
     for path in _html_files(built):
         page = _parse(path)
         assert "https://fabriziosalmi.github.io/privacy" in page.hrefs, path
+
+
+# ------------------------------------------------------------------ two languages
+
+SITE_URL = "https://scanprivacy.org/"
+# language -> (landing page, example page)
+PAGES = {"en": ("index.html", "example/index.html"), "it": ("it/index.html", "it/esempio/index.html")}
+
+
+def _url(rel: str) -> str:
+    return SITE_URL + rel.removesuffix("index.html")
+
+
+def _alternates(page: _Page) -> dict[str, str]:
+    return {a["hreflang"]: a["href"] for a in page.links if a.get("rel") == "alternate"}
+
+
+def test_each_language_has_its_landing_and_example_page_with_its_own_address(built):
+    for lang, rels in PAGES.items():
+        for rel in rels:
+            page = _parse(built / rel)
+            assert page.lang == lang, rel
+            canonical = [a["href"] for a in page.links if a.get("rel") == "canonical"]
+            assert canonical == [_url(rel)], rel
+
+
+@pytest.mark.parametrize("which", [0, 1], ids=["landing", "example"])
+def test_hreflang_is_complete_reciprocal_and_defaults_to_english(built, which):
+    expected = {lang: _url(rels[which]) for lang, rels in PAGES.items()}
+    expected["x-default"] = expected["en"]
+    for rels in PAGES.values():
+        assert _alternates(_parse(built / rels[which])) == expected, rels[which]
+
+
+def test_a_page_with_no_translation_declares_no_alternate(built):
+    for rel in ("docs/index.html", "docs/rules.html", "404.html"):
+        assert _alternates(_parse(built / rel)) == {}, rel
+
+
+def test_the_sitemap_says_the_same_about_languages_as_the_pages(built):
+    sitemap = (built / "sitemap.xml").read_text(encoding="utf-8")
+    entries = dict(re.findall(r"<url><loc>([^<]+)</loc>(.*?)</url>", sitemap))
+    for path in _html_files(built):
+        if path.name == "404.html":
+            continue
+        rel = path.relative_to(built).as_posix()
+        listed = dict(re.findall(r'hreflang="([^"]+)" href="([^"]+)"', entries[_url(rel)]))
+        assert listed == _alternates(_parse(path)), rel
+
+
+def test_a_shared_link_is_previewed_in_the_language_of_the_page(built):
+    english, italian = (_parse(built / rels[0]) for rels in PAGES.values())
+    assert english.properties["og:locale"] == ["en_GB"] and italian.properties["og:locale"] == ["it_IT"]
+    assert english.properties["og:locale:alternate"] == ["it_IT"]
+    assert italian.properties["og:locale:alternate"] == ["en_GB"]
+    for key in ("og:title", "og:description", "og:image", "og:image:alt", "og:url"):
+        assert english.properties[key] != italian.properties[key], key
+    assert english.meta["description"] != italian.meta["description"]
+    for page in (english, italian):
+        image = page.properties["og:image"][0].removeprefix(SITE_URL)
+        png = (built / image).read_bytes()
+        assert struct.unpack(">II", png[16:24]) == (1200, 630) and len(png) < 200_000, image
+
+
+def test_the_two_landing_pages_have_the_same_structure():
+    """A section or a link added to one language and not the other fails here."""
+    english = _parse(ROOT / "site" / "index.html")
+    italian = _parse(ROOT / "site" / "index.it.html")
+    assert english.shape == italian.shape
+    sections = {"learn", "why", "findings", "report", "consulting", "faq", "developers"}
+    assert sections <= english.ids
+
+
+def test_every_fragment_link_has_its_target(built):
+    for path in _html_files(built):
+        for href in _parse(path).hrefs:
+            url = urlsplit(href)
+            if url.scheme or not url.fragment:
+                continue
+            target = _resolve(built, path, href) if url.path else path
+            assert url.fragment in _parse(target).ids, f"{path.relative_to(built)}: {href}"
+
+
+def test_the_languages_link_to_each_other_without_a_script(built):
+    pairs = {
+        "index.html": "/it/",
+        "it/index.html": "/?lang=en",
+        "example/index.html": "/it/esempio/",
+        "it/esempio/index.html": "/example/",
+        "docs/index.html": "/it/",
+        "404.html": "/it/",
+    }
+    for rel, expected in pairs.items():
+        switches = [a for a in _parse(built / rel).anchors if "data-lang-choice" in a]
+        assert [a["href"] for a in switches] == [expected], rel
+
+
+def test_no_link_to_the_english_home_page_can_be_redirected(built):
+    """`/` may send an Italian browser to `/it/`; a link that means English says so."""
+    for path in _html_files(built):
+        assert "/" not in [a.get("href") for a in _parse(path).anchors], path.relative_to(built)
+
+
+def test_only_the_english_home_page_loads_the_redirect(built):
+    loading = {p.relative_to(built).as_posix() for p in _html_files(built) if "/assets/lang.js" in _parse(p).srcs}
+    assert loading == {"index.html"}
+
+
+def test_the_italian_example_is_offered_to_italian_visitors(built):
+    text = (built / "it" / "index.html").read_text(encoding="utf-8")
+    assert 'href="/it/esempio/"' in text and 'href="/it/esempio/rapporto.pdf"' in text
+    assert "Nessuna Content-Security-Policy" in text
+    report = (built / "it" / "esempio" / "index.html").read_text(encoding="utf-8")
+    assert "Verifica privacy di un sito" in report
+    assert "https://example.org/" in report and "https:\\/" not in report, "Markdown escaping is on show"
+    assert (built / "it" / "esempio" / "rapporto.pdf").read_bytes() == b"%PDF-1.4 it"
+
+
+def test_without_an_italian_report_the_english_one_is_offered_and_labelled(tmp_path):
+    out = tmp_path / "site"
+    site_build.build(out, _example(tmp_path, italian=False))
+    text = (out / "it" / "index.html").read_text(encoding="utf-8")
+    assert not (out / "it" / "esempio").exists() and "/it/esempio/" not in text
+    assert re.search(r'href="/example/">[^<]*\(in inglese\)<', text)
+    assert '<span lang="en">No Content-Security-Policy</span>' in text
+    assert _alternates(_parse(out / "example" / "index.html")) == {}
+
+
+# ------------------------------------------------------------------ contact
+
+TEST_ADDRESS = "someone@example.org"
+
+
+@pytest.fixture
+def with_address(tmp_path):
+    out = tmp_path / "site-with-address"
+    site_build.build(out, None, TEST_ADDRESS)
+    return out
+
+
+@pytest.mark.parametrize(
+    ("rel", "subject"),
+    [
+        ("index.html", "Privacy%20check%20for%20my%20website"),
+        ("it/index.html", "Controllo%20privacy%20del%20mio%20sito"),
+    ],
+)
+def test_each_language_offers_mail_with_its_subject_and_linkedin(with_address, rel, subject):
+    page = _parse(with_address / rel)
+    assert f"mailto:{TEST_ADDRESS}?subject={subject}" in page.hrefs
+    assert "https://www.linkedin.com/in/fabriziosalmi" in page.hrefs
+    assert f">{TEST_ADDRESS}<" in (with_address / rel).read_text(encoding="utf-8")
+    assert "consulting" in page.ids and "#consulting" in page.hrefs
+
+
+def test_without_a_configured_address_none_is_published(built):
+    for path in _html_files(built):
+        assert not [h for h in _parse(path).hrefs if h.startswith("mailto:")], path.relative_to(built)
+    for rel in ("index.html", "it/index.html"):
+        assert "https://www.linkedin.com/in/fabriziosalmi" in _parse(built / rel).hrefs
+
+
+def test_a_malformed_address_stops_the_build(tmp_path):
+    with pytest.raises(ValueError, match="SCANPRIVACY_SITE_EMAIL"):
+        site_build.build(tmp_path / "site", None, 'x@example.org"><script>')
+
+
+def test_the_pages_workflow_passes_the_address_and_makes_both_reports():
+    workflow = (ROOT / ".github" / "workflows" / "pages.yml").read_text(encoding="utf-8")
+    assert "SCANPRIVACY_SITE_EMAIL: ${{ vars.SITE_CONTACT_EMAIL }}" in workflow
+    assert "python site/make_example.py https://audiolibri.org example --pages 3" in workflow
+
+
+# ------------------------------------------------------------ nothing from elsewhere
+
+
+def test_every_resource_a_page_loads_is_the_sites_own(built):
+    """Links a visitor clicks may leave the site; nothing the browser fetches may."""
+    fetched = ("stylesheet", "preload", "icon", "preconnect", "dns-prefetch", "modulepreload", "prefetch")
+    for path in _html_files(built):
+        page = _parse(path)
+        loaded = list(page.srcs) + [a["href"] for a in page.links if a.get("rel") in fetched]
+        for ref in loaded:
+            assert ref.startswith("/") and not ref.startswith("//"), f"{path.relative_to(built)} loads {ref}"
+        assert not page.tags & {"form", "iframe", "object", "embed", "video", "audio", "source", "base"}, path
+
+
+def test_the_stylesheet_and_the_scripts_reach_nowhere(built):
+    css = (built / "assets" / "site.css").read_text(encoding="utf-8")
+    assert "@import" not in css
+    for ref in re.findall(r"url\(\s*['\"]?([^'\")]+)", css):
+        assert not re.match(r"[a-z]+:|//", ref), ref
+    for script in ("site.js", "lang.js"):
+        code = (built / "assets" / script).read_text(encoding="utf-8")
+        for forbidden in ("fetch(", "XMLHttpRequest", "sendBeacon", "WebSocket", "EventSource", "new Image",
+                          "import(", "document.cookie", "sessionStorage", "indexedDB", "http://", "https://"):
+            assert forbidden not in code, f"{script}: {forbidden}"
+
+
+def test_storage_is_written_in_one_place_and_only_on_a_click(built):
+    assert "setItem" not in (built / "assets" / "lang.js").read_text(encoding="utf-8")
+    script = (built / "assets" / "site.js").read_text(encoding="utf-8")
+    assert script.count("setItem") == 1
+    assert re.search(r'addEventListener\("click", \(\) => \{\s*try \{\s*localStorage\.setItem', script)
+
+
+# ------------------------------------------------------------------ the words
+
+
+@pytest.mark.parametrize(
+    ("rel", "disclaimer"),
+    [
+        ("index.html", "not legal advice and not a certification"),
+        ("it/index.html", "Non è un parere legale né una certificazione"),
+    ],
+)
+def test_the_consulting_section_says_it_is_not_legal_advice(built, rel, disclaimer):
+    text = (built / rel).read_text(encoding="utf-8")
+    consulting = text.split('id="consulting"')[1].split('id="faq"')[0]
+    assert disclaimer in consulting
+
+
+def test_one_observation_is_written_in_both_languages(tmp_path):
+    """`make_example.py` renders the live result twice instead of scanning twice."""
+    pytest.importorskip("weasyprint", exc_type=(ImportError, OSError))
+    from tests.test_integrations import _result
+
+    spec = importlib.util.spec_from_file_location("make_example", ROOT / "site" / "make_example.py")
+    make_example = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(make_example)
+    written = {path.name for path in make_example.write(_result(), tmp_path)}
+    assert written == {"evidence.json", "report.md", "report.it.md", "report.pdf", "report.it.pdf"}
+    english, italian = ((tmp_path / name).read_text(encoding="utf-8") for name in ("report.md", "report.it.md"))
+    assert english != italian

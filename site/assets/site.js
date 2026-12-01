@@ -1,7 +1,33 @@
 // Progressive enhancement only: the site reads the same without this file.
-// It adds a "Copy" button to code blocks that ask for one (pre[data-copy]).
+// It remembers a language the visitor asks for by clicking it, and adds a "Copy" button to the
+// code blocks that ask for one (pre[data-copy]).
 (() => {
+  // Nothing is stored until this click: a first visit leaves the browser as it found it.
+  for (const link of document.querySelectorAll("a[data-lang-choice]")) {
+    link.addEventListener("click", () => {
+      try {
+        localStorage.setItem("scanprivacy-lang", link.dataset.langChoice);
+      } catch {
+        // Storage is blocked: the link itself still says which language it wants.
+      }
+      // The two home pages share their section names, so the reader stays on the same section.
+      if (location.hash && document.querySelector(".hero-text h1#top")) link.hash = location.hash;
+    });
+  }
+
+  // A code block wider than its column scrolls: it must be reachable by keyboard to be scrolled.
+  for (const pre of document.querySelectorAll("pre")) {
+    if (pre.scrollWidth > pre.clientWidth) pre.tabIndex = 0;
+  }
+
   if (!navigator.clipboard) return;
+  const italian = document.documentElement.lang === "it";
+  const words = italian
+    ? { copy: "Copia", label: "Copia il blocco di codice negli appunti", copied: "Copiato",
+        done: "Copiato negli appunti", manual: "Premi Ctrl+C", failed: "Copia non riuscita" }
+    : { copy: "Copy", label: "Copy the code block to the clipboard", copied: "Copied",
+        done: "Copied to the clipboard", manual: "Press Ctrl+C", failed: "Copying failed" };
+
   for (const pre of document.querySelectorAll("pre[data-copy]")) {
     const wrap = document.createElement("div");
     wrap.className = "copyable";
@@ -11,8 +37,8 @@
     const button = document.createElement("button");
     button.type = "button";
     button.className = "copy";
-    button.textContent = "Copy";
-    button.setAttribute("aria-label", "Copy the code block to the clipboard");
+    button.textContent = words.copy;
+    button.setAttribute("aria-label", words.label);
 
     const status = document.createElement("span");
     status.setAttribute("role", "status");
@@ -22,15 +48,15 @@
     button.addEventListener("click", async () => {
       try {
         await navigator.clipboard.writeText(pre.innerText.replace(/\n$/, ""));
-        button.textContent = "Copied";
-        status.textContent = "Copied to the clipboard";
+        button.textContent = words.copied;
+        status.textContent = words.done;
       } catch {
-        button.textContent = "Press Ctrl+C";
-        status.textContent = "Copying failed";
+        button.textContent = words.manual;
+        status.textContent = words.failed;
       }
       clearTimeout(timer);
       timer = setTimeout(() => {
-        button.textContent = "Copy";
+        button.textContent = words.copy;
         status.textContent = "";
       }, 2000);
     });
