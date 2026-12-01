@@ -705,9 +705,12 @@ async def observe_in_context(context, url: str, settings: Settings = DEFAULTS) -
                 listener_failures.append(f"wire: {type(exc).__name__}")
             kept: list[Request] = []
             unfinished: list[Request] = []
+            # A worker of the page, or a frame of another site, may be asking the host that was refused
+            # here, and its requests leave unseen: one still open means that this cannot be told.
+            pending = {urlsplit(req.url).netloc.lower() for req in unanswered}
             for req, at in refusals:
                 try:
-                    if wire.never_left(req.url):
+                    if wire.never_left(req.url) and urlsplit(req.url).netloc.lower() not in pending:
                         entry = {"url": req.url, "reason": req.failure}
                         if entry not in refused and len(refused) < settings.max_subresources:
                             refused.append(entry)
