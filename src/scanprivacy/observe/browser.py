@@ -156,6 +156,17 @@ def _capped(requests: list[Request], limit: int, recipient: Callable[[Request], 
     return kept
 
 
+async def _preconnected(page: Page, obs: Observation) -> list[str]:
+    """Addresses the page asks the browser to connect to ahead of use. No policy applies to that, and
+    the connection alone gives the host the visitor's address."""
+    found = re.findall(r"<([^>]+)>[^,]*preconnect", obs.response_headers.get("link", ""), re.I)
+    try:
+        found += await page.evaluate("() => [...document.querySelectorAll('link[rel~=\"preconnect\" i]')].map(l => l.href)")
+    except Exception as exc:
+        obs.probe_failed("preconnect", exc)
+    return [urljoin(obs.final_url, address) for address in found]
+
+
 async def launch_browser(playwright, **kwargs):
     """Start Chromium, or explain what to do about it.
 
@@ -702,6 +713,8 @@ async def observe_in_context(context, url: str, settings: Settings = DEFAULTS) -
         obs.links = all_links
         ordered = requests
         if wire is not None:
+            # before settling: from there to the end nothing may be awaited, or events could come in between
+            ahead = await _preconnected(page, obs)
             try:
                 await wire.settle()
             except Exception as exc:
@@ -711,9 +724,9 @@ async def observe_in_context(context, url: str, settings: Settings = DEFAULTS) -
             # A worker of the page, or a frame of another site, may be asking the host that was refused
             # here, and its requests leave unseen: one still open means that this cannot be told.
             pending: set[str] = set()
-            for open_url in [*(req.url for req in unanswered), *sockets]:
+            for asking in [*unanswered, *sockets, *ahead]:
                 try:
-                    pending.add(host_of(open_url))
+                    pending.add(host_of(asking if isinstance(asking, str) else asking.url))
                 except Exception as exc:  # one odd request must not cost the others
                     listener_failures.append(f"pending: {type(exc).__name__}")
             for req, at in refusals:
