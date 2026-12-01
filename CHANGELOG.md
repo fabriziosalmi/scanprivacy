@@ -4,14 +4,15 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 
 ## [Unreleased]
 
-- A privacy notice that states a tool is used is no longer read as denying it. Denying one name of the tool ("we set no `_ga` cookie. We use Google Analytics") made the whole tool count as denied, so a compliant notice could be reported as contradicting the site. The quoted passage is now the one that declares.
-- Privacy notice: "for the following purposes" and "for one purpose only" (and the Italian forms) are now read as a statement of purposes. They were reported as missing. On the labelled corpus, recall for purposes goes from 0.90 to 0.95 with no new false positive.
-- CI runs the suite on Python 3.14 as well, and the package declares it: it is what Homebrew installs.
-- A report rebuilt from a stored result reads like the live one. The API after a restart, and anything reading a saved JSON, printed internal codes such as `non_eea` and `tracking`, in finding headlines too.
-- Art. 13: a notice that names its recipient as "hosted by" or "served by" a company, or states a purpose as what the data is used for, is no longer reported as missing them. Found on static project sites. Measured on the labelled corpus: precision and recall unchanged (0.93 and 0.90; 0.98 and 0.89 held out).
-- `PM-DIS-01` no longer fires for a host the privacy notice names by its address. A service the catalogue does not know could never be "declared", so a notice reading "an instance run by the publisher at umami.example.net" was reported as not naming it. Only the privacy or cookie notice counts, every observed host has to be written (or its bare domain), an e-mail address names nobody, one tenant of a shared platform does not declare another, and a sentence that denies the host does not count.
-- Reports are headed with what was observed. A scan of `chat.example.com` was titled "example.com", which reads as an assessment of the whole domain; the title now names the host, with the first path segment when the scan started below the root. Credentials and deeper path segments never go into the title.
+## [0.1.7]
+
+- A host the privacy notice names by its address is declared: `PM-DIS-01` no longer fires for a service the catalogue does not know when the notice writes its address ("an instance run by the publisher at umami.example.net"). Only the privacy or cookie notice counts, every observed host has to be written (or its bare domain), and a sentence that denies the host does not count.
+- Saying that no `_ga` cookie is set no longer counts as denying Google Analytics, so a notice that then states it uses the tool is not reported as contradicting the site.
+- Art. 13: more ordinary wordings are read as stating recipients and purposes ("the site is hosted by ...", "used only to ...", "for the following purposes", "for one purpose only" and the Italian forms). Link disclaimers, denials and terms of use do not count. On the labelled corpus: precision 0.93 and recall 0.90 overall, 0.98 and 0.91 on the held-out documents; recall for purposes goes from 0.90 to 0.95.
+- Reports are headed with what was observed. A scan of `chat.example.com` was titled "example.com", which reads as an assessment of the whole domain; the title now names the host, with the first path segment when it reads as a name. Credentials, parameters and deeper segments never go into the title.
 - The areas a finding belongs to are named in the reader's language. The Italian report printed identifiers such as `supply-chain`.
+- A report rebuilt from a stored result reads like the live one, SARIF included. The API after a restart, and anything reading a saved JSON, printed internal codes such as `non_eea` and `tracking`.
+- CI runs the suite on Python 3.14 as well, and the package declares it: it is what Homebrew installs.
 
 ## [0.1.6]
 
