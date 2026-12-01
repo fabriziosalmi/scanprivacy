@@ -147,3 +147,99 @@ def test_every_kind_of_blocked_request_is_absent(tag):
     policy = "default-src 'self' 'unsafe-inline'; object-src 'none'"
     _, third, arrived = _observe(tag.format("OTHER/x"), {"content-security-policy": policy})
     assert arrived == [] and third == []
+
+
+# --- behind the request guard or the egress proxy, a request is announced and then held
+
+async def _observe_held(url: str, through: str, refuse: bool, seconds: float):
+    from playwright.async_api import async_playwright
+
+    from scanprivacy.core.target import TargetRefused, check_public_target
+    from scanprivacy.observe.browser import launch_browser, new_context, observe_in_context
+    from scanprivacy.observe.egress import EgressProxy
+    from scanprivacy.observe.guard import RequestGuard
+
+    def policy(target, resolver=None):
+        if "b.test" in target:
+            time.sleep(seconds)
+            if refuse:
+                raise TargetRefused("private_address", "10.0.0.1")
+        return check_public_target("http://example.org/", resolver=lambda *a, **k: [(2, 1, 6, "", ("93.184.216.34", 80))])
+
+    class Local(EgressProxy):
+        """Judges as configured, and connects to this machine whatever the address."""
+
+        async def _open(self, host, port):
+            await self._pin(host, port)
+            return await asyncio.open_connection("127.0.0.1", port)
+
+    async with async_playwright() as pw:
+        proxy = await Local(check=policy).start() if through == "egress" else None
+        options = {"proxy": proxy.playwright_proxy()} if proxy else {}
+        browser = await launch_browser(pw, args=["--host-resolver-rules=MAP *.test 127.0.0.1"], **options)
+        try:
+            if proxy:
+                browser._scanprivacy_egress = proxy
+                context = await new_context(browser, settings=replace(QUICK, guard_requests=True))
+            else:
+                context = await new_context(browser)
+                await RequestGuard(check=policy).install(context)
+            return await observe_in_context(context, url, QUICK)
+        finally:
+            await browser.close()
+            if proxy:
+                await proxy.stop()
+
+
+def _held(through: str, refuse: bool, seconds: float, path: str = "/x"):
+    other, other_port = _serve(_Other)
+    site, site_port = _serve(_site(f"<img src='http://b.test:{other_port}{path}'>", {}))
+    ARRIVED.clear()
+    try:
+        obs = asyncio.run(_observe_held(f"http://a.test:{site_port}/", through, refuse, seconds))
+    finally:
+        other.shutdown()
+        site.shutdown()
+    assert obs.load_ok, obs.error
+    return [r for r in obs.requests if r.host.startswith("b.test")], sorted(set(ARRIVED))
+
+
+@pytest.mark.parametrize("refuse", [True, False], ids=["would be refused", "would be allowed"])
+@pytest.mark.parametrize("through", ["guard", "egress"])
+def test_a_request_still_held_when_the_visit_ends_reached_nobody(through, refuse):
+    contacts, arrived = _held(through, refuse, seconds=6)
+    assert arrived == [], "the premise"
+    assert contacts == []
+
+
+@pytest.mark.parametrize("through", ["guard", "egress"])
+def test_a_request_that_was_let_out_and_not_answered_is_a_contact(through):
+    contacts, arrived = _held(through, refuse=False, seconds=0, path="/slow")
+    assert arrived == ["/slow"]
+    assert [r.path for r in contacts] == ["/slow"] and contacts[0].failed
+
+
+# --- the limit on recorded requests
+
+def test_the_limit_never_drops_a_host():
+    from scanprivacy.observe.browser import Request, _capped
+
+    def made(host):
+        return Request(f"https://{host}/", host, "GET", "/", 200, None, "script")
+
+    many = [made("site.test")] * 10 + [made("late.test"), made("late.test"), made("last.test")]
+    kept = _capped(many, 5)
+    assert [r.host for r in kept] == ["site.test"] * 5 + ["late.test", "last.test"]
+    assert len(_capped([made(f"h{n}.test") for n in range(100)], 5)) == 10, "bounded"
+
+
+def test_one_unreadable_request_does_not_cost_the_others(monkeypatch):
+    from scanprivacy.observe import browser as module
+
+    def boom(context, url):
+        raise ValueError(url)
+
+    monkeypatch.setattr(module, "was_released", boom)
+    obs, third, _ = _observe("<img src='OTHER/slow'><img src='OTHER/img'>", {})
+    assert [r.path for r in third] == ["/img"] and obs.error is None
+    assert any(f.startswith("unanswered") for f in obs.probe_failures)

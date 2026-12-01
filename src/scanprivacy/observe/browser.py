@@ -18,7 +18,7 @@ from urllib.parse import urljoin, urlsplit
 from playwright.async_api import Browser, Page, Response, async_playwright
 
 from ..config import DEFAULTS, UA, Settings
-from .guard import RequestGuard, blocked_requests, egress_of
+from .guard import RequestGuard, blocked_requests, egress_of, was_released
 
 # Link text / href patterns for the documents that carry legal obligations.
 # Italian first (primary market), then EN/DE/FR/ES so the engine generalises.
@@ -139,6 +139,18 @@ class BrowserUnavailable(RuntimeError):
 # failures stay evidence: with a refused answer (CORS, X-Frame-Options, frame-ancestors) or a
 # network error the browser did try, and the other side may well have seen it.
 NEVER_SENT = frozenset({"csp", "mixed-content"})
+
+
+def _capped(requests: list[Request], limit: int) -> list[Request]:
+    """The first `limit` requests, and the first of every host that appears only after them: a page
+    that asks for many files must not push a recipient out of the report. Bounded at twice the limit."""
+    kept = requests[:limit]
+    hosts = {request.host for request in kept}
+    for request in requests[limit:]:
+        if request.host not in hosts and len(kept) < 2 * limit:
+            hosts.add(request.host)
+            kept.append(request)
+    return kept
 
 
 async def launch_browser(playwright, **kwargs):
@@ -660,11 +672,13 @@ async def observe_in_context(context, url: str, settings: Settings = DEFAULTS) -
             obs.probe_failed("iframes", exc)
 
         obs.links = all_links
-        if unanswered:
-            for req, left_at in list(unanswered.items()):
-                _record(req.url, req.method, req.resource_type, None, None, True, None, *_frame_origin(req), left_at)
-            requests.sort(key=lambda r: r.t_ms or 0)  # so the cap below does not drop them first
-        obs.requests = requests[: settings.max_subresources]
+        for req, left_at in list(unanswered.items()):
+            try:
+                if was_released(page.context, req.url):
+                    _record(req.url, req.method, req.resource_type, None, None, True, None, *_frame_origin(req), left_at)
+            except Exception as exc:  # one odd request must not cost the others
+                listener_failures.append(f"unanswered: {type(exc).__name__}")
+        obs.requests = _capped(requests, settings.max_subresources)
 
     except Exception as e:
         obs.error = f"{type(e).__name__}: {e}"
