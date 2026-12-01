@@ -79,6 +79,11 @@ ART13_ELEMENTS: dict[str, re.Pattern[str]] = {
         r"(?:personal\s+)?(?:information|data)(?:\s+you\s+provide)?\s+(?:to|for|in\s+the\s+following)|"
         r"what\s+(?:personal\s+)?(?:data|information)\s+[^.]{0,60}?\band\s+why\b|"
         r"why\s+we\s+(?:process|collect|use)|"
+        # "for the following purposes", "for one purpose only": a list or a
+        # single purpose being announced. "For informational purposes only" is
+        # a disclaimer and stays outside.
+        r"for\s+(?:one|a\s+single|the\s+following)\s+purposes?\b|"
+        r"per\s+(?:un\s+(?:solo|unico)\s+scopo|i\s+seguenti\s+scopi)|"
         r"why\s+(?:it\s+is|they\s+are|(?:personal\s+)?(?:data|information)\s+(?:is|are))\s+"
         r"(?:processed|collected|used)|"
         r"zwecke\s+der\s+verarbeitung",
