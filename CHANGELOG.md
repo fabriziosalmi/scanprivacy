@@ -4,6 +4,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 
 ## [Unreleased]
 
+- Reports: addresses inside commands are printed as they are. Since 0.1.4 a command such as `curl -sSI {url}` came out with backslashes (`https:\\/\\/`) inside the code span. Elsewhere an address chosen by the site is now a code span, which is not clickable and reads cleanly in a terminal.
+
 ## [0.1.5]
 
 - **Behaviour change:** verifying a keyless signature with `verify-attestation` now requires both `--identity` and `--oidc-issuer`. Left out, it used to accept any signer. Artefact names inside a statement must be plain file names beside it.
