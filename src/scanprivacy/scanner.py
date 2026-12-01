@@ -181,9 +181,11 @@ async def _scan(
                     entry, ua_used = retried, UA_FALLBACK
 
             pages = [entry]
+            visited_plan: list[dict[str, Any]] = []  # one entry per page, unlike the plan, which also lists what was skipped
             page_plan: list[dict[str, Any]] = [
                 {"url": entry.final_url or entry.url, "kind": "entry", "why": "page_choice.entry"}
             ]
+            visited_plan.append(page_plan[0])
             if entry.load_ok and settings.max_pages > 1:
                 for candidate in select_pages(entry, settings.max_pages - 1):
                     if settings.respect_robots and not await robots.allowed(candidate.url):
@@ -197,6 +199,7 @@ async def _scan(
                     page_plan.append(
                         {"url": candidate.url, "kind": candidate.kind, "why": candidate.why}
                     )
+                    visited_plan.append(page_plan[-1])
 
                 # Same organisation, different deployment. Not visiting them is
                 # the correction (findings from `api.example.org` reported under
@@ -261,7 +264,7 @@ async def _scan(
                 "kind": plan["kind"],
                 "selected_because": plan["why"],
             }
-            for page, plan in zip(pages, page_plan)
+            for page, plan in zip(pages, visited_plan, strict=True)
         ],
         "page_plan": page_plan,
         "documents": [doc_to_dict(d) for d in documents],
