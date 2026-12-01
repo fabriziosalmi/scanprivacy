@@ -4,6 +4,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 
 ## [Unreleased]
 
+- A report rebuilt from a stored result reads like the live one. The API after a restart, and anything reading a saved JSON, printed internal codes such as `non_eea` and `tracking`, in finding headlines too.
+
 ## [0.1.6]
 
 - Reports read correctly again: 0.1.5 shipped headlines such as `Privacy assessment) {domain}` and many sentences punctuated with colons, left by a mechanical removal of long dashes. 151 lines repaired, punctuation only, and a test now rejects a catalogue sentence with an unclosed parenthesis or quote.

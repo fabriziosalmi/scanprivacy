@@ -10,11 +10,16 @@ language, and the digests prove it is the same evidence.
 
 from __future__ import annotations
 
+from enum import StrEnum
 from dataclasses import asdict, dataclass, field
 from typing import Any
 
 from .enums import (
     Confidence,
+    ConsentClass,
+    DataClass,
+    DataType,
+    Detection,
     Effort,
     FindingStatus,
     Grade,
@@ -23,6 +28,8 @@ from .enums import (
     ScanStatus,
     Severity,
     SubjectKind,
+    TransferScope,
+    VendorCategory,
 )
 
 
@@ -228,6 +235,34 @@ def _severity(value) -> Severity:
         raise ValueError(f"unknown severity {value!r}: this file was written by a newer version") from None
 
 
+# Fields of a finding that hold a value of an enum. JSON keeps the value and loses the type, and
+# the renderer translates by type: a report rebuilt from a stored result printed `non_eea` and
+# `tracking` where the live one said "outside the EEA", in headlines included. A key added to the
+# engine with an enum value belongs here; tests/test_stored_report.py fails until it is.
+_ENUM_FIELDS: dict[str, type[StrEnum]] = {
+    "category": VendorCategory,
+    "class": DataClass,
+    "classification": DataClass,
+    "consent_class": ConsentClass,
+    "data_types": DataType,
+    "detected_via": Detection,
+    "transfer": TransferScope,
+}
+
+
+def _typed(values: dict) -> dict:
+    """`values` with the enum fields back to their type. A value this build does not know stays a
+    string: it is shown as recorded rather than turned into something it is not."""
+    out = dict(values)
+    for key, enum in _ENUM_FIELDS.items():
+        value = out.get(key)
+        if isinstance(value, list):
+            out[key] = [_enum(enum, item, item) for item in value]
+        elif isinstance(value, str):
+            out[key] = _enum(enum, value, value)
+    return out
+
+
 def finding_from_dict(data: dict[str, Any]) -> Finding:
     remediation = data.get("remediation")
     return Finding(
@@ -237,8 +272,8 @@ def finding_from_dict(data: dict[str, Any]) -> Finding:
         confidence=_enum(Confidence, data.get("confidence"), Confidence.PROBABLE),
         subject_kind=_enum(SubjectKind, data.get("subject_kind"), SubjectKind.SITE),
         subject_node=data.get("subject_node", ""),
-        params=data.get("params", {}) or {},
-        evidence=data.get("evidence", {}) or {},
+        params=_typed(data.get("params", {}) or {}),
+        evidence=_typed(data.get("evidence", {}) or {}),
         references=tuple(data.get("references", []) or []),
         controls={k: tuple(v) for k, v in (data.get("controls") or {}).items()},
         owner=_enum(Owner, data.get("owner"), Owner.CTO),
@@ -258,7 +293,7 @@ def finding_from_dict(data: dict[str, Any]) -> Finding:
                 pattern=remediation.get("pattern"),
                 alternatives=tuple(remediation.get("alternatives", []) or []),
                 extra_steps=tuple(remediation.get("extra_steps", []) or []),
-                params=remediation.get("params", {}) or {},
+                params=_typed(remediation.get("params", {}) or {}),
             )
             if remediation
             else None
