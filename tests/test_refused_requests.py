@@ -410,14 +410,88 @@ def _made(host, depth=0):
     return Request(f"https://{host}/", host, "GET", "/", 200, None, "script", frame_depth=depth)
 
 
-def test_the_limit_never_drops_a_host():
+def test_the_limit_never_drops_a_recipient():
     from scanprivacy.observe.browser import _capped
 
     many = [_made("site.test")] * 10 + [_made("late.test", 1), _made("late.test"), _made("late.test"), _made("last.test")]
-    kept = _capped(many, 5)
+    kept = _capped(many, 5, lambda r: True)
     assert [(r.host, r.frame_depth) for r in kept] == [("site.test", 0)] * 5 + [("late.test", 1), ("late.test", 0), ("last.test", 0)]
-    assert len(_capped([_made(f"h{n}.test") for n in range(100)], 5)) == 10, "bounded"
-    assert _capped(many[:3], 5) == many[:3]
+    assert len(_capped([_made(f"h{n}.test") for n in range(100)], 5, lambda r: True)) == 10, "bounded"
+    assert _capped(many[:3], 5, lambda r: False) == many[:3], "below the limit nothing is asked"
+    assert [r.host for r in _capped(many, 5, lambda r: r.host == "last.test")] == ["site.test"] * 5 + ["last.test"]
+
+
+GALLERY = "".join(f"<img src='/own{n}'>" for n in range(12))
+LATE = "<script>setTimeout(() => {{ const s = document.createElement('script'); s.src = '{}'; document.body.append(s) }}, 1200)</script>"
+FEW = replace(QUICK, max_subresources=8)  # the gallery alone fills the limit
+
+
+@pytest.mark.parametrize("through", ["guard", "guard and proxy"])
+def test_past_the_limit_a_late_tag_the_policy_refuses_is_not_a_recipient_guarded(through):
+    """An ordinary gallery with a tag its policy does not list: naming the host claimed a transfer
+    the browser had refused to make."""
+    obs, contacts = _guarded(GALLERY + LATE.format("OTHER/script"), through, {"content-security-policy": "default-src 'self' 'unsafe-inline'"}, settings=FEW)
+    assert ARRIVED == [] and len(obs.requests) == 8, "the premise"
+    assert contacts == []
+
+
+@pytest.mark.parametrize("through", ["guard", "guard and proxy"])
+def test_past_the_limit_a_late_tag_that_is_sent_is_a_recipient_guarded(through):
+    _, contacts = _guarded(GALLERY + LATE.format("OTHER/script"), through, settings=FEW)
+    assert ARRIVED == ["/script"] and [r.path for r in contacts] == ["/script"]
+
+
+def _gallery_with_worker(refuse: bool):
+    class Handler(BaseHTTPRequestHandler):
+        def log_message(self, *args):
+            pass
+
+        def do_GET(self):  # noqa: N802
+            kind, body = "text/html", GALLERY + LATE.format(f"http://127.0.0.1:{other_port}/script")
+            if self.path == "/sw.js":
+                kind, body = "application/javascript", "self.addEventListener('install', () => self.skipWaiting())"
+            elif self.path != "/":
+                kind, body = "image/png", "x"
+            else:
+                body += "<script>navigator.serviceWorker.register('/sw.js')</script>"
+            raw = body.encode()
+            self.send_response(200)
+            self.send_header("content-type", kind)
+            if refuse:
+                self.send_header("content-security-policy", "default-src 'self' 'unsafe-inline'")
+            self.send_header("content-length", str(len(raw)))
+            self.end_headers()
+            self.wfile.write(raw)
+
+    other, other_port = _serve(_Other)
+    site, site_port = _serve(Handler)
+    ARRIVED.clear()
+    try:
+        obs = asyncio.run(observe(f"http://localhost:{site_port}/", FEW))
+    finally:
+        other.shutdown()
+        site.shutdown()
+    return [r for r in obs.requests if r.host.startswith("127.0.0.1")]
+
+
+def test_past_the_limit_a_late_tag_the_policy_refuses_is_not_a_recipient_with_a_worker():
+    contacts = _gallery_with_worker(refuse=True)
+    assert ARRIVED == [] and contacts == []
+
+
+def test_past_the_limit_a_late_tag_that_is_sent_is_a_recipient_with_a_worker():
+    contacts = _gallery_with_worker(refuse=False)
+    assert ARRIVED == ["/script"] and [r.path for r in contacts] == ["/script"]
+
+
+def test_past_the_limit_a_name_that_does_not_resolve_is_not_a_recipient():
+    obs, _, _ = _observe(GALLERY + LATE.format("http://expired.invalid/script"), {}, FEW)
+    assert not [r for r in obs.requests if r.host == "expired.invalid"]
+
+
+def test_past_the_limit_a_request_seen_leaving_is_a_recipient_though_it_failed():
+    _, third, arrived = _observe(GALLERY + LATE.format("OTHER/slow"), {}, FEW)
+    assert arrived == ["/slow"] and [(r.path, r.failed) for r in third] == [("/slow", True)]
 
 
 def test_a_recipient_asked_for_after_the_limit_is_in_the_report():
@@ -444,7 +518,7 @@ def test_the_address_of_an_answer_is_recorded():
 
 # --- behind the request guard or the egress proxy (the API) nothing is read as "never sent"
 
-async def _observe_guarded(url: str, through: str, seconds: float):
+async def _observe_guarded(url: str, through: str, seconds: float, settings=QUICK):
     from playwright.async_api import async_playwright
 
     from scanprivacy.core.target import check_public_target
@@ -471,23 +545,23 @@ async def _observe_guarded(url: str, through: str, seconds: float):
         try:
             if proxy:
                 browser._scanprivacy_egress = proxy
-                context = await new_context(browser, settings=replace(QUICK, guard_requests=True))
+                context = await new_context(browser, settings=replace(settings, guard_requests=True))
             else:
                 context = await new_context(browser)
                 await RequestGuard(check=policy).install(context)
-            return await observe_in_context(context, url, QUICK)
+            return await observe_in_context(context, url, settings)
         finally:
             await browser.close()
             if proxy:
                 await proxy.stop()
 
 
-def _guarded(body: str, through: str, headers: dict[str, str] | None = None, seconds: float = 0):
+def _guarded(body: str, through: str, headers: dict[str, str] | None = None, seconds: float = 0, settings=QUICK):
     other, other_port = _serve(_Other)
     site, site_port = _serve(_site(body.replace("OTHER", f"http://b.test:{other_port}"), headers or {}))
     ARRIVED.clear()
     try:
-        obs = asyncio.run(_observe_guarded(f"http://a.test:{site_port}/", through, seconds))
+        obs = asyncio.run(_observe_guarded(f"http://a.test:{site_port}/", through, seconds, settings))
     finally:
         other.shutdown()
         site.shutdown()
