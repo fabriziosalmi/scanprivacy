@@ -588,6 +588,59 @@ def test_an_ordinary_page_keeps_the_benefit(path, page):
     assert [r["reason"] for r in obs.refused_requests] == ["csp"]
 
 
+@pytest.mark.parametrize("address", ["https://[CDN_HOST]", "https://[::1", "http://%zz", "{{ cdn }}", "", "//"])
+@pytest.mark.parametrize("how", ["link element", "Link header"])
+def test_a_preconnect_nobody_filled_in_costs_nothing(how, address):
+    """The browser ignores it and the site works. Reading it emptied the evidence, and the report
+    was graded as if the page had asked for nothing."""
+    element = f'<link rel="preconnect" href="{address}">' if how == "link element" else ""
+    header = "" if element else f"<{address}>; rel=preconnect"
+    obs, arrived, contacts = _visit_with_policy(element + "<script src='http://t9.test:PORT/tag'></script>", link=header)
+    assert obs.error is None and arrived == ["/tag"]
+    assert not [f for f in obs.probe_failures if f.startswith("judged")]
+    assert [r.path for r in contacts] == ["/tag"] and len(obs.requests) == 2
+
+
+def test_the_link_header_is_read_in_linear_time():
+    from types import SimpleNamespace
+
+    from scanprivacy.observe.browser import _preconnected
+
+    class Page:
+        async def evaluate(self, code):
+            return []
+
+    for header in ("<" * 400_000, "<a>,preconnect" * 30_000, ", " * 200_000):
+        obs = SimpleNamespace(response_headers={"link": header}, final_url="https://a.test/", probe_failed=lambda *a: None)
+        started = time.perf_counter()
+        asyncio.run(_preconnected(Page(), obs))
+        assert time.perf_counter() - started < 1
+
+
+def test_whatever_fails_while_judging_the_requests_seen_are_kept(monkeypatch):
+    from scanprivacy.observe import browser as module
+
+    def boom(*args, **kwargs):
+        raise RuntimeError("anything")
+
+    monkeypatch.setattr(module, "_preconnected", boom)
+    obs, third, _ = _observe(ASSETS, {"content-security-policy": STRICT})
+    assert obs.error is None and len(third) == 3, "as without the wire: every failure is a contact"
+    assert obs.refused_requests == [] and "judged: RuntimeError" in obs.probe_failures
+
+
+def test_judging_that_never_ends_costs_seconds_and_not_the_evidence(monkeypatch):
+    from scanprivacy.observe import browser as module
+
+    async def forever(*args):
+        await asyncio.sleep(60)
+
+    monkeypatch.setattr(module, "_JUDGE_TIMEOUT_S", 0.3)
+    monkeypatch.setattr(module, "_preconnected", forever)
+    obs, third, _ = _observe(ASSETS, {"content-security-policy": STRICT})
+    assert len(third) == 3 and "judged: TimeoutError" in obs.probe_failures
+
+
 # --- the limit on recorded requests
 
 def _made(host, depth=0):
