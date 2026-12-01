@@ -4,6 +4,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 
 ## [Unreleased]
 
+- The "pages observed" table, in the report and in the PDF, shows what was observed. A page whose address gained a trailing slash was printed with no status and 0 requests although the evidence held both. A page that was not visited now shows no count instead of 0, and when one is skipped for robots.txt the evidence of the pages after it carries their own kind and reason, not those of the page before.
+
 ## [0.1.7]
 
 - A host the privacy notice names by its address is declared: `PM-DIS-01` no longer fires for a service the catalogue does not know when the notice writes its address ("an instance run by the publisher at umami.example.net"). Only the privacy or cookie notice counts, every observed host has to be written (or its bare domain), and a sentence that denies the host does not count.

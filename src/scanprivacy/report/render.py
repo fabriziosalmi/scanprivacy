@@ -488,6 +488,28 @@ def observed_name(result: ScanResult) -> str:
     return f"{host}/{segment}" if plain and len(segment) <= 40 else host
 
 
+def planned_pages(observation: dict[str, Any]) -> list[tuple[dict[str, Any], dict[str, Any] | None]]:
+    """Each page the engine planned, with what was observed there, or None if it was not visited.
+
+    A page is planned under the address the link gave and may end elsewhere (a trailing slash is
+    enough), so it is looked up by the address it was requested under. Looking it up by the address
+    it ended on reported pages that were observed as having no status and no requests. Only the entry
+    is planned under its final address. A page that merely ends on a planned address is not that page:
+    the plan may say it was skipped.
+    """
+    pages = observation.get("pages") or []
+    requested: dict[str, dict[str, Any]] = {}
+    for page in pages:
+        requested.setdefault(page.get("url") or page.get("final_url") or "", page)
+    out: list[tuple[dict[str, Any], dict[str, Any] | None]] = []
+    for index, planned in enumerate(observation.get("page_plan") or []):
+        page = requested.get(planned["url"])
+        if index == 0 and pages and planned.get("kind") == "entry":
+            page = pages[0]
+        out.append((planned, page))
+    return out
+
+
 def render_scan(result: ScanResult, t: Translator) -> RenderedScan:
     findings = [render_finding(f, t) for f in result.sorted_findings]
     verdict = result.verdict
