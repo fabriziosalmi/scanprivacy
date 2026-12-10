@@ -38,9 +38,6 @@ ROOT = Path(__file__).resolve().parents[1]
 SOURCE = "https://github.com/fabriziosalmi/scanprivacy"
 SITE = "https://scanprivacy.org"
 LINKEDIN = "https://www.linkedin.com/in/fabriziosalmi"
-# One privacy notice, shared by every project site published from this account (same publisher,
-# same GitHub Pages hosting, no analytics, no cookies): it lives at the account's own site.
-PRIVACY_NOTICE = "https://fabriziosalmi.github.io/privacy"
 FONTS = ROOT / "src" / "scanprivacy" / "report" / "templates" / "fonts"
 EMAIL_ENV = "SCANPRIVACY_SITE_EMAIL"
 # The publisher's VAT number, for the footer. From the environment, so that a copy of this site does
@@ -85,6 +82,15 @@ STRINGS: dict[str, dict] = {
             "Install scanprivacy, run it in continuous integration or as a service, and read how it observes "
             "and what it cannot see."
         ),
+        "privacy_body": "privacy.html",
+        "privacy_slug": "privacy/",
+        "privacy_title": "Privacy and legal notice",
+        "privacy_description": "What scanprivacy.org does with your data: no cookies, no analytics, nothing loaded from other sites.",
+        "privacy_vat": ", VAT number {number}",
+        "privacy_mail": 'You can write to me at <a href="mailto:{email}">{email}</a>.',
+        "privacy_nomail": 'You can reach me on <a href="{linkedin}">LinkedIn</a>.',
+        "privacy_rights_mail": "To use them, write to the address above.",
+        "privacy_rights_nomail": "To use them, write to me on LinkedIn.",
         "cta": "Ask for a check",
         "made_by": "Made by Fabrizio Salmi",
         "vat": "Italian VAT number {number}",
@@ -179,6 +185,15 @@ STRINGS: dict[str, dict] = {
             "Installa scanprivacy, usalo nell'integrazione continua o come servizio, e leggi come osserva e "
             "che cosa non vede."
         ),
+        "privacy_body": "privacy.it.html",
+        "privacy_slug": "it/privacy/",
+        "privacy_title": "Informativa privacy e note legali",
+        "privacy_description": "Che cosa fa scanprivacy.org con i tuoi dati: nessun cookie, nessuna analytics, niente caricato da altri siti.",
+        "privacy_vat": ", P. IVA {number}",
+        "privacy_mail": 'Puoi scrivermi a <a href="mailto:{email}">{email}</a>.',
+        "privacy_nomail": 'Puoi contattarmi su <a href="{linkedin}">LinkedIn</a>.',
+        "privacy_rights_mail": "Per esercitarli, scrivi all'indirizzo qui sopra.",
+        "privacy_rights_nomail": "Per esercitarli, scrivimi su LinkedIn.",
         "cta": "Chiedi un controllo",
         "made_by": "Realizzato da Fabrizio Salmi",
         "vat": "P. IVA {number}",
@@ -500,7 +515,7 @@ def page(
         version=version,
         rules=s["rules_summary"].format(**counts),
         links="\n".join(
-            f'<li><a href="{href.format(source=SOURCE, privacy=PRIVACY_NOTICE)}">{html.escape(label)}</a></li>'
+            f'<li><a href="{href.format(source=SOURCE, privacy="/" + s["privacy_slug"])}">{html.escape(label)}</a></li>'
             for href, label in s["footer"]
         ),
     )
@@ -757,6 +772,23 @@ def build(out: Path, example_dir: Path | None = None, contact_email: str = "", v
         emit(
             f'{s["dev_slug"]}index.html', s["dev_title"], body, lang=lang, current="developers",
             description=s["dev_description"], alternates=developer_alternates,
+        )
+
+    # the privacy notice, written for this site: what it stores, who hosts it, who reads the mail
+    privacy_alternates = {lang: STRINGS[lang]["privacy_slug"] for lang in LANGS}
+    for lang in LANGS:
+        s = STRINGS[lang]
+        body = (ROOT / "site" / s["privacy_body"]).read_text(encoding="utf-8")
+        address = html.escape(email)
+        for key, value in {
+            "{{VAT}}": s["privacy_vat"].format(number=vat) if vat else "",
+            "{{CONTACT}}": s["privacy_mail"].format(email=address) if email else s["privacy_nomail"].format(linkedin=LINKEDIN),
+            "{{RIGHTS_CONTACT}}": s["privacy_rights_mail"] if email else s["privacy_rights_nomail"],
+        }.items():
+            body = body.replace(key, value)
+        emit(
+            f'{s["privacy_slug"]}index.html', s["privacy_title"], body, lang=lang,
+            description=s["privacy_description"], alternates=privacy_alternates,
         )
 
     # 404 for GitHub Pages: one file for every missing address, so it speaks both languages

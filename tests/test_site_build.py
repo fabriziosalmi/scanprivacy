@@ -274,11 +274,53 @@ def test_the_sitemap_lists_exactly_the_pages_that_were_built(built):
     assert "Sitemap: https://scanprivacy.org/sitemap.xml" in (built / "robots.txt").read_text(encoding="utf-8")
 
 
-def test_every_page_links_the_shared_privacy_notice(built):
+PRIVACY = {"en": "privacy/index.html", "it": "it/privacy/index.html"}
+
+
+def test_every_page_links_the_notice_written_for_this_site_in_its_language(built):
     """The engine reports a site with no reachable privacy notice as critical; this site is scanned by it."""
     for path in _html_files(built):
         page = _parse(path)
-        assert "https://fabriziosalmi.github.io/privacy" in page.hrefs, path
+        lang = "it" if str(path.relative_to(built)).startswith("it/") else "en"
+        assert "/" + PRIVACY[lang].removesuffix("index.html") in page.hrefs, path
+        assert not [h for h in page.hrefs if "fabriziosalmi.github.io/privacy" in h], path
+
+
+def test_the_notice_names_every_value_the_site_stores_on_a_device(built):
+    """A key added to the scripts and not to the notice fails here."""
+    code = "".join((built / "assets" / name).read_text(encoding="utf-8") for name in ("site.js", "lang.js"))
+    keys = set(re.findall(r'localStorage\.setItem\(\s*"([^"]+)"', code))
+    assert keys == {"scanprivacy-lang"}
+    for rel in PRIVACY.values():
+        text = (built / rel).read_text(encoding="utf-8")
+        for key in keys:
+            assert f"<code>{key}</code>" in text, rel
+
+
+def test_the_two_notices_carry_the_same_date(built):
+    """One language updated and not the other shows as two different dates."""
+    dates = {}
+    for lang, rel in PRIVACY.items():
+        text = (built / rel).read_text(encoding="utf-8")
+        months = "|".join(site_build.STRINGS[lang]["months"])
+        day, month, year = re.search(rf"([0-9]{{1,2}}) ({months}) ([0-9]{{4}})", text).groups()
+        dates[lang] = (int(day), site_build.STRINGS[lang]["months"].index(month), int(year))
+    assert dates["en"] == dates["it"]
+
+
+def test_the_notice_gives_the_configured_address_and_vat_number_and_no_placeholder(tmp_path):
+    out = tmp_path / "site-notice"
+    site_build.build(out, None, TEST_ADDRESS, TEST_VAT)
+    for rel in PRIVACY.values():
+        text = (out / rel).read_text(encoding="utf-8")
+        assert f'href="mailto:{TEST_ADDRESS}"' in text and TEST_VAT in text, rel
+        assert "{{" not in text, rel
+
+
+def test_without_an_address_the_notice_sends_to_linkedin_and_leaks_no_placeholder(built):
+    for rel in PRIVACY.values():
+        text = (built / rel).read_text(encoding="utf-8")
+        assert 'href="https://www.linkedin.com/in/fabriziosalmi"' in text and "{{" not in text, rel
 
 
 # ------------------------------------------------------------------ two languages
@@ -345,7 +387,7 @@ def test_a_shared_link_is_previewed_in_the_language_of_the_page(built):
         assert struct.unpack(">II", png[16:24]) == (1200, 630) and len(png) < 200_000, image
 
 
-@pytest.mark.parametrize("name", ["index", "developers"])
+@pytest.mark.parametrize("name", ["index", "developers", "privacy"])
 def test_the_two_languages_of_a_page_have_the_same_structure(name):
     """A section or a link added to one language and not the other fails here."""
     english = _parse(ROOT / "site" / f"{name}.html")
