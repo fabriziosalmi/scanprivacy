@@ -4,9 +4,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 
 ## [Unreleased]
 
+## [0.1.9]
+
 - **Behaviour change:** a third party the catalogue does not know, on a generic domain such as `.com`, is no longer reported as a transfer outside the EEA (`PM-TRF-01`, high, "established in unknown"). Its country is reported as not determined, by the new `PM-TRF-03` (medium), which asks for it to be established. Umami, whose country the catalogue does not hold, is treated the same way. Grades that rested only on that finding improve.
 - GoatCounter is in the catalogue: operated from Ireland, hosted in Finland and Germany, nothing stored on the device. It was reported as two unidentified third parties, one of them outside the EEA.
-
 - Site: the landing page exists in English and in Italian (`/it/`), written first for readers who are not technical, with a consulting section. Install, CI, method and limits are on their own pages (`/developers/`, `/it/sviluppatori/`). The report card gives each finding a plain sentence chosen by rule id (`site/plain.json`). A first visit to `/` from a browser whose first language is Italian goes to `/it/`; nothing is stored unless the visitor clicks the language link. The example report is observed once and published in both languages (`site/make_example.py`). The contact e-mail address comes from the `SITE_CONTACT_EMAIL` repository variable. The example report reads as findings, each with what to do first and its proof closed until asked for. The rule catalogue can be searched, and each rule opens to its meaning, its legal basis and what closes it.
 
 ## [0.1.8]

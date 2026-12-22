@@ -10,8 +10,8 @@ authors:
 repository-code: "https://github.com/fabriziosalmi/scanprivacy"
 url: "https://github.com/fabriziosalmi/scanprivacy"
 license: "AGPL-3.0"
-version: "0.1.8"
-date-released: "2026-12-01"
+version: "0.1.9"
+date-released: "2026-12-22"
 keywords:
   - "ai-act"
   - "compliance"
