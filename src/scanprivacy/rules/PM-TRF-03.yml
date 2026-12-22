@@ -1,0 +1,28 @@
+# Rule logic. No prose lives here: titles, descriptions and remediation text
+# are in i18n/locales/<lang>/rules.yml, legal references are keys resolved
+# through i18n/locales/<lang>/references.yml, and ownership and control
+# mappings are in knowledge/frameworks.yml.
+#
+# A reviewer of this file is checking one thing only: does the condition
+# describe the fact the rule claims to have found?
+id: PM-TRF-03
+severity: medium
+confidence: certain
+subject: vendor
+tags:
+- transfers
+- third-parties
+references:
+- gdpr:13.1.e
+- gdpr:13.1.f
+condition:
+  vendor_third_party: true
+  # The site answers for the embed it chose, not for what that embed
+  # loads inside itself, which it cannot see, configure or prevent.
+  vendor_via_embed: false
+  # What is certain is the contact. The country is what is missing, and the
+  # text says so: PM-TRF-01 is for a transfer there is a fact for.
+  vendor_transfer_undetermined: true
+remediation:
+  source: rule
+  effort: low

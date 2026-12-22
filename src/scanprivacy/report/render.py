@@ -336,7 +336,8 @@ def _summary(result: ScanResult, t: Translator) -> list[str]:
     counts = verdict.counts if verdict else {}
 
     third_parties = len(inventory)
-    outside = sum(1 for v in inventory if v.get("transfer") != "eea")
+    undetermined = sum(1 for v in inventory if v.get("transfer") == "undetermined")
+    outside = sum(1 for v in inventory if v.get("transfer") != "eea") - undetermined
     undeclared = sum(1 for v in inventory if not v.get("declared"))
     consent_required = sum(1 for v in inventory if v.get("consent_class") == "required")
 
@@ -354,6 +355,8 @@ def _summary(result: ScanResult, t: Translator) -> list[str]:
                 else "report.summary.third_parties_transfers",
                 n=outside,
             )
+        if undetermined:
+            sentence += t.t("report.summary.third_parties_undetermined", n=undetermined)
         if undeclared:
             sentence += t.t("report.summary.third_parties_undeclared", n=undeclared)
         out.append(sentence.strip() + ".")

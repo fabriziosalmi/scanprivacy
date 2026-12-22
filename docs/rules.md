@@ -1,6 +1,6 @@
 # Rule catalogue
 
-Generated from `scanprivacy rules` (27 rules in the passive scan) plus the 4 `PM-REJ` rules of the opt-in refusal pass, taken from the rule files. The definition of each rule, with its legal basis and the evidence it requires, is in `src/scanprivacy/rules/<ID>.yml`.
+Generated from `scanprivacy rules` (28 rules in the passive scan) plus the 4 `PM-REJ` rules of the opt-in refusal pass, taken from the rule files. The definition of each rule, with its legal basis and the evidence it requires, is in `src/scanprivacy/rules/<ID>.yml`.
 
 | Rule | Severity | Subject | Title |
 |------|----------|---------|-------|
@@ -31,6 +31,7 @@ Generated from `scanprivacy rules` (27 rules in the passive scan) plus the 4 `PM
 | PM-STO-02 | info | storage | Write to terminal storage on first visit, nature not determinable |
 | PM-TRF-01 | high | vendor | Personal data transferred outside the EEA on first load |
 | PM-TRF-02 | info | vendor | Technical provider outside the EEA |
+| PM-TRF-03 | medium | vendor | Third party contacted on first load, country not determined |
 | PM-REJ-01 | critical | vendor | Service requiring consent still loaded after the refusal |
 | PM-REJ-02 | critical | cookie | Tracking cookie still set after the refusal |
 | PM-REJ-03 | high | storage | Tracking identifier in terminal storage survives the refusal |

@@ -103,7 +103,7 @@ def test_host_attribution_and_transfers():
     assert is_extra_eea("fonts.gstatic.com") is True
     assert is_extra_eea("www.comune.genova.it") is False
     unknown = vendor_for("data.accentapi.com")
-    assert unknown.known is False and unknown.transfer is TransferScope.NON_EEA
+    assert unknown.known is False and unknown.transfer is TransferScope.UNDETERMINED
     assert unknown.vendor is None and unknown.vendor_key == "unknown_third_party"
 
 

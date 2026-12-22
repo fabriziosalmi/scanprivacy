@@ -31,6 +31,7 @@ enum:
     eea: SEE
     adequacy: fuori dal SEE, con decisione di adeguatezza
     non_eea: fuori dal SEE
+    undetermined: Paese non determinato
   DataClass:
     tracking: tracciamento
     functional: funzionale
@@ -295,6 +296,7 @@ report:
       ha contattato <strong>{n} soggetti terzi</strong>
     third_parties_transfers: ", di cui {n} trattano dati fuori dallo Spazio Economico Europeo"
     third_parties_transfers_all: ", tutti con trattamento fuori dallo Spazio Economico Europeo"
+    third_parties_undetermined: "; per {n} il Paese non è determinabile"
     third_parties_undeclared: "; <strong>{n} non risultano nominati</strong> nei documenti legali pubblicati"
     third_parties_none: >
       Al caricamento della pagina non è stata osservata alcuna richiesta verso
@@ -996,7 +998,7 @@ dpia:
     permetterebbe di concludere «nessuna valutazione necessaria» a partire da
     un'evidenza che non ha mai coperto la domanda.
   transfers_legend: >
-    Per ogni destinatario fuori dal SEE, le domande a cui una valutazione
+    Per ogni destinatario fuori dal SEE, o di cui non è noto il Paese, le domande a cui una valutazione
     d'impatto sul trasferimento deve rispondere, precompilate con quanto
     osservato. Dove la knowledge base ha un equivalente, è indicato: la
     valutazione d'impatto meno costosa è il trasferimento che non si fa.

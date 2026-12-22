@@ -155,7 +155,7 @@ def test_every_rule_link_has_a_row_to_land_on(tmp_path):
     rows = set(re.findall(r'<details class="rule" id="(PM-[A-Z]+-\d+)"', (out / "docs" / "rules.html").read_text(encoding="utf-8")))
     _, after, _ = _arranged("en")
     linked = set(re.findall(r'href="/docs/rules.html#([^"]+)"', after))
-    assert len(rows) == 31 and linked and linked <= rows
+    assert len(rows) == 32 and linked and linked <= rows
 
 
 @pytest.mark.parametrize("size,shown", [(10, "1 KB"), (106_000, "104 KB"), (3_300_000, "3.1 MB")])

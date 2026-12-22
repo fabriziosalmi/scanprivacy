@@ -36,6 +36,9 @@ ADEQUATE_CCTLDS: frozenset[str] = frozenset({"uk", "ch", "jp", "kr", "ca", "nz",
 
 UNKNOWN_VENDOR_KEY = "unknown_third_party"
 
+# The scopes that state a transfer. UNDETERMINED is not among them.
+OUTSIDE_EEA: frozenset[TransferScope] = frozenset({TransferScope.ADEQUACY, TransferScope.NON_EEA})
+
 
 @dataclass(frozen=True, slots=True)
 class VendorRemediation:
@@ -75,7 +78,7 @@ class Vendor:
 
     @property
     def extra_eea(self) -> bool:
-        return self.transfer is not TransferScope.EEA
+        return self.transfer in OUTSIDE_EEA
 
     @property
     def node_id(self) -> str:
@@ -254,10 +257,11 @@ def lookup_by_id(vendor_id: str) -> Vendor | None:
 
 
 def transfer_scope(host: str) -> TransferScope:
-    """Conservative: when in doubt, outside the EEA.
+    """A known vendor's documented scope, else what the country-code TLD says.
 
-    A false positive costs the site owner one rebuttal with a contract in hand.
-    A false negative silently blesses an undocumented transfer.
+    A generic TLD says nothing about where a company is, so the answer is then
+    UNDETERMINED and not "outside the EEA". It is not dropped either: PM-TRF-03
+    reports the contact and asks for the country to be established.
     """
     host = host.lower().strip(".")
     if not host:
@@ -271,11 +275,11 @@ def transfer_scope(host: str) -> TransferScope:
         return TransferScope.EEA
     if tld in ADEQUATE_CCTLDS:
         return TransferScope.ADEQUACY
-    return TransferScope.NON_EEA
+    return TransferScope.UNDETERMINED
 
 
 def is_extra_eea(host: str) -> bool:
-    return transfer_scope(host) is not TransferScope.EEA
+    return transfer_scope(host) in OUTSIDE_EEA
 
 
 def unknown_vendor(host: str) -> Vendor:
