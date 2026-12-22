@@ -16,7 +16,7 @@ import re
 from typing import Any, Callable
 
 from ..core.enums import DataClass, TransferScope
-from ..knowledge.registry import is_first_party
+from ..knowledge.registry import OUTSIDE_EEA, is_first_party
 from .context import Context, CookieFact, StorageFact, VendorFact
 from .subjects import Subject
 
@@ -72,7 +72,13 @@ def _via_embed(ctx: Context, s: Subject, arg: Any) -> bool:
 @predicate("vendor_extra_eea")
 def _extra_eea(ctx: Context, s: Subject, arg: Any) -> bool:
     fact: VendorFact = s.payload
-    return (fact.transfer is not TransferScope.EEA) is bool(arg)
+    return (fact.transfer in OUTSIDE_EEA) is bool(arg)
+
+
+@predicate("vendor_transfer_undetermined")
+def _transfer_undetermined(ctx: Context, s: Subject, arg: Any) -> bool:
+    fact: VendorFact = s.payload
+    return (fact.transfer is TransferScope.UNDETERMINED) is bool(arg)
 
 
 @predicate("vendor_category_any")

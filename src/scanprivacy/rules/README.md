@@ -58,7 +58,8 @@ than from the rule.
 ### Vendors (`subject: vendor`)
 
 - `vendor_third_party: true|false`: registrable domain differs from the site's.
-- `vendor_extra_eea: true|false`: serving it exports data outside the EEA.
+- `vendor_extra_eea: true|false`: serving it exports data outside the EEA, on a documented fact or a country-code domain.
+- `vendor_transfer_undetermined: true|false`: nothing says where it is established. Never true together with `vendor_extra_eea`.
 - `vendor_category_any: [analytics, ads, fonts, cdn, …]`: `VendorCategory` values.
 - `vendor_consent_class_any: [required, technical, uncertain]`
 - `vendor_storage_access: true|false`: reads or writes terminal storage (the Art. 5(3) trigger).

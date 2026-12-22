@@ -31,6 +31,7 @@ enum:
     eea: EEA
     adequacy: outside the EEA, adequacy decision
     non_eea: outside the EEA
+    undetermined: country not determined
   DataClass:
     tracking: tracking
     functional: functional
@@ -295,6 +296,7 @@ report:
       <strong>{n} third parties</strong>
     third_parties_transfers: ", {n} of which process data outside the European Economic Area"
     third_parties_transfers_all: ", all of which process data outside the European Economic Area"
+    third_parties_undetermined: "; for {n} the country could not be determined"
     third_parties_undeclared: "; <strong>{n} are not named</strong> in the published legal documents"
     third_parties_none: >
       No request to any third party was observed when the page loaded: the site
@@ -977,7 +979,7 @@ dpia:
     complete would let someone conclude "no assessment needed" from evidence that
     never covered the question.
   transfers_legend: >
-    For every recipient outside the EEA, the questions a transfer impact
+    For every recipient outside the EEA, or whose country could not be determined, the questions a transfer impact
     assessment has to answer, pre-filled with what was observed. Where the
     knowledge base holds an equivalent, it is listed: the cheapest transfer
     impact assessment is the transfer you do not make.

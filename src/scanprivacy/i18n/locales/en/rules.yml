@@ -31,6 +31,23 @@ PM-TRF-02:
     notice aligned; it becomes a problem only if the provider is not declared or
     if the Art. 28 agreement is missing.
 
+PM-TRF-03:
+  title_generic: "Third party contacted on first load, country not determined"
+  title: "{product} is contacted on first load and its country could not be determined"
+  description: >
+    When the page opens, with no action from the user, the browser contacts
+    {hosts} ({product}, {vendor}). The request discloses {data_types}. Neither the
+    address nor the knowledge base says where this party is established, so this
+    report does not state that data leaves the European Economic Area, nor that it
+    stays inside it.
+  remediation:
+    summary: Establish who operates {product} and where, then declare it if it stays.
+    steps:
+      - Establish which component of the site loads {hosts}, and remove it if it is not needed.
+      - Read in the provider's own documentation or contract where it is established and where it processes data.
+      - If that is outside the EEA, identify the basis for the transfer and state it in the notice.
+      - List the provider among the recipients in the privacy notice.
+
 PM-DIS-01:
   title_generic: "Third party active on the site but not named in the privacy notice"
   title: "{product} is active on the site but is not named in the privacy notice"

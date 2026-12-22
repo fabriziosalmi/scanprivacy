@@ -352,7 +352,7 @@ SVG is generated locally, committed, and loads nothing.
 core/        enums.py (canonical vocabularies) · models.py (language-neutral) · graph.py · target.py
 i18n/        translator.py · escaping.py · locales/{en,it}/
 knowledge/   registry.py · remediation.py · vendors.yml · consent.yml · platforms.yml · frameworks.yml
-rules/       31 logic-only rules: 27 passive, 4 in the refusal pass (see rules/README.md)
+rules/       32 logic-only rules: 28 passive, 4 in the refusal pass (see rules/README.md)
 observe/     browser.py · pages.py · discover.py · docs.py · consent.py · tls.py · robots.py · egress.py · guard.py · rate.py · vantage.py
 analyze/     context.py (facts) -> subjects.py · predicates.py · engine.py -> graph.py · verdict.py · diff.py · dpia.py · fleet.py · verify.py
 report/      render.py (facts -> sentences, once) · markdown.py · pdf.py · sarif.py · badge.py · attestation.py · anchor.py · record.py · templates/

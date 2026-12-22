@@ -110,5 +110,9 @@
   "PM-TRF-02": {
     "en": "A company outside the European Economic Area helps deliver your pages. No consent is needed, but it belongs in the privacy notice.",
     "it": "Un'azienda fuori dallo Spazio Economico Europeo aiuta a far arrivare le tue pagine. Non serve il consenso, ma va indicata nell'informativa."
+  },
+  "PM-TRF-03": {
+    "en": "As soon as the page opens, visitors' data reaches a company whose country is not known. It should be established and declared.",
+    "it": "Appena si apre la pagina, dati di chi visita arrivano a un'azienda di cui non si conosce il Paese. Va accertato e dichiarato."
   }
 }

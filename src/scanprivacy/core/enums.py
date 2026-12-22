@@ -111,6 +111,9 @@ class TransferScope(StrEnum):
     EEA = "eea"
     ADEQUACY = "adequacy"  # third country covered by an adequacy decision
     NON_EEA = "non_eea"
+    UNDETERMINED = "undetermined"
+    """Nothing observed says where. Not a synonym of NON_EEA: a `.com` is not a
+    country, and a report that says "outside the EEA" has to have a fact for it."""
 
 
 class DataClass(StrEnum):

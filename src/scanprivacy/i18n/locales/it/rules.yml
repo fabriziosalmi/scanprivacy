@@ -28,6 +28,23 @@ PM-TRF-02:
     l'informativa; diventa un problema solo se il fornitore non è dichiarato o se
     manca l'accordo ex art. 28.
 
+PM-TRF-03:
+  title_generic: "Terza parte contattata al primo caricamento, Paese non determinato"
+  title: "{product} viene contattato al primo caricamento e il suo Paese non è determinabile"
+  description: >
+    All'apertura della pagina, senza alcuna azione dell'utente, il browser
+    contatta {hosts} ({product}, {vendor}). La richiesta comunica {data_types}. Né
+    l'indirizzo né la knowledge base dicono dove sia stabilito questo soggetto:
+    il rapporto quindi non afferma che i dati escano dallo Spazio Economico
+    Europeo, né che vi restino.
+  remediation:
+    summary: Stabilire chi gestisce {product} e dove, poi dichiararlo se resta.
+    steps:
+      - Stabilire quale componente del sito carica {hosts} e rimuoverlo se non è necessario.
+      - Verificare nella documentazione o nel contratto del fornitore dove è stabilito e dove tratta i dati.
+      - Se è fuori dal SEE, individuare la base del trasferimento e indicarla nell'informativa.
+      - Citare il fornitore fra i destinatari nell'informativa.
+
 PM-DIS-01:
   title_generic: "Terza parte attiva sul sito ma non nominata nell'informativa"
   title: "{product} è attivo sul sito ma non è nominato nell'informativa"
