@@ -25,7 +25,7 @@ Generated from `scanprivacy rules` (28 rules in the passive scan) plus the 4 `PM
 | PM-IAM-04 | high | form | Credentials submitted to a third-party domain |
 | PM-IAM-05 | medium | form | Page with a password field can be framed by another site |
 | PM-SEC-01 | medium | site | Strict-Transport-Security not set |
-| PM-SEC-02 | medium | site | Referrer-Policy absent or permissive |
+| PM-SEC-02 | low | site | Referrer-Policy absent or permissive |
 | PM-SEC-03 | low | site | No Content-Security-Policy |
 | PM-STO-01 | high | storage | Tracking identifier written to terminal storage on first visit |
 | PM-STO-02 | info | storage | Write to terminal storage on first visit, nature not determinable |

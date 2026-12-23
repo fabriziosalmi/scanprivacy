@@ -79,9 +79,16 @@ EDITORIAL_PATH = re.compile(
 # What each document must actually contain to be accepted as that document.
 CONTENT_SIGNALS: dict[str, list[re.Pattern[str]]] = {
     "privacy": [
-        re.compile(r"titolare\s+del\s+trattamento|data\s+controller|verantwortlicher", re.I),
+        re.compile(
+            r"titolar[ei]\s+(?:e\s+\w+\s+)?del\s+trattamento|titolare\s+dei\s+dati|data\s+controller|verantwortlicher",
+            re.I,
+        ),
         re.compile(r"regolamento\s*\(?ue\)?\s*2016/679|gdpr|dati\s+personali|personal\s+data", re.I),
-        re.compile(r"diritt[oi]\s+(?:di\s+accesso|dell.interessato)|your\s+rights|rettifica|cancellazione", re.I),
+        re.compile(
+            r"diritt[oi]\s+(?:di\s+accesso|dell.interessato|degli\s+interessati)|i\s+(?:tuoi|suoi)\s+diritti|"
+            r"your\s+rights|rettifica|cancellazione",
+            re.I,
+        ),
         re.compile(r"finalit[àa]|purpose|base\s+giuridica|legal\s+basis", re.I),
     ],
     "cookie": [
@@ -103,6 +110,31 @@ FALLBACK_PATHS: dict[str, tuple[str, ...]] = {
 }
 
 MIN_SCORE = 3
+
+# A notice in a language the detectors do not read. It is recognised so that the report can say
+# "there is one, and this engine cannot read it" instead of "there is none". Two signals, like above.
+FOREIGN_NOTICE: tuple[tuple[re.Pattern[str], ...], ...] = (
+    (  # French
+        re.compile(r"responsable\s+du\s+traitement", re.I),
+        re.compile(r"donn[ée]es\s+(?:personnelles|[àa]\s+caract[èe]re\s+personnel)|\brgpd\b", re.I),
+        re.compile(r"droits?\s+d.acc[èe]s|vos\s+droits|effacement", re.I),
+    ),
+    (  # Spanish
+        re.compile(r"responsable\s+del\s+tratamiento", re.I),
+        re.compile(r"datos\s+(?:personales|de\s+car[áa]cter\s+personal)|\brgpd\b", re.I),
+        re.compile(r"derechos?\s+de\s+acceso|sus\s+derechos|supresi[óo]n", re.I),
+    ),
+    (  # Portuguese
+        re.compile(r"respons[áa]vel\s+pelo\s+tratamento", re.I),
+        re.compile(r"dados\s+pessoais|\brgpd\b", re.I),
+        re.compile(r"direitos?\s+de\s+acesso|seus\s+direitos|apagamento", re.I),
+    ),
+    (  # German, when it does not use the wordings the detectors know
+        re.compile(r"verantwortlich", re.I),
+        re.compile(r"personenbezogene[rn]?\s+daten|\bdsgvo\b", re.I),
+        re.compile(r"auskunft|berichtigung|l[öo]schung", re.I),
+    ),
+)
 
 
 @dataclass(slots=True)
@@ -127,6 +159,10 @@ def score_link(kind: str, text: str, href: str) -> tuple[int, str]:
         score += 7
         why.append("discovery.path_is_a_document")
     elif PATH_WEAK[kind].search(path):
+        score += 2
+        why.append("discovery.path_related")
+
+    if PATH_WEAK[kind].search(urlsplit(href).fragment):
         score += 2
         why.append("discovery.path_related")
 
@@ -203,3 +239,8 @@ def looks_like(kind: str, text: str) -> bool:
     hits = sum(1 for pat in signals if pat.search(text))
     needed = 2 if len(signals) >= 2 else 1
     return hits >= needed
+
+
+def is_foreign_notice(text: str) -> bool:
+    """A privacy notice, in a language the Art. 13 detectors do not cover."""
+    return any(sum(1 for signal in language if signal.search(text)) >= 2 for language in FOREIGN_NOTICE)

@@ -123,6 +123,7 @@ report:
   subtitle_scan: "Riferimento scansione"
   verdict_conformant: conforme sui punti osservati
   verdict_not_conformant: non conforme sui punti osservati
+  verdict_inconclusive: non concludente
   footer: "scanprivacy · verifica passiva · non costituisce parere legale"
 
   stability:
@@ -558,6 +559,9 @@ verdict:
   not_conformant_note: Presenti rilievi che richiedono intervento prima di considerare il sito conforme.
   inconclusive_note: "Il sito non è stato caricato: l'esito non è un esito favorevole."
   inconclusive_blocking: osservazione non riuscita; nessun rilievo può essere escluso
+  http_error_note: "Il sito ha risposto con una pagina di errore, non con il proprio contenuto: l'esito non è un esito favorevole né sfavorevole."
+  notice_unread_note: "Il sito collega un'informativa privacy che non è stato possibile leggere: va verificata a mano, e l'esito non è un esito favorevole."
+  notice_unread_blocking: "l'informativa collegata non è stata letta; i rilievi seguenti possono essere incompleti"
   rule_error_note: "Alcune regole non hanno potuto essere valutate: l'esito non è un esito favorevole."
   rule_error_blocking: "una regola non ha potuto essere valutata; i rilievi seguenti possono essere incompleti"
   robots_skip: il robots.txt del sito non consente allo user agent dichiarato di leggere questo URL
@@ -687,6 +691,9 @@ remediation:
       Configurarlo in modo esente da consenso: anonimizzazione IP di almeno due
       byte, tracciamento senza cookie, Do Not Track rispettato.
     prefer_self_hosted: Preferire l'istanza self-hosted al servizio cloud.
+    adobe_fonts_licence: >
+      La licenza di Adobe Fonts non consente di servire i file dal proprio dominio:
+      per farlo serve una licenza acquistata dalla fonderia, oppure un altro carattere.
     map_subprocessors: Mappare la catena dei sub-responsabili e mantenerla nel registro.
     no_adequacy_decision: >
       Il paese di destinazione non ha una decisione di adeguatezza: la rimozione è
@@ -819,6 +826,10 @@ documents:
     http_status: non disponibile (HTTP {status})
     too_short: contenuto troppo breve per essere un documento ({n} caratteri)
     not_recognisable: pagina raggiungibile ma non riconoscibile come documento «{kind}»
+    not_a_page: "collegato, ma è un file ({type}) che questo motore non legge"
+    language: collegato, ma in una lingua che questo motore non sa leggere
+    robots: collegato, ma il robots.txt del sito chiede di non aprirlo
+    timeout: collegato, ma non ha risposto in tempo
 
 cookie_policy:
   cookie_list: Elenco dei cookie con denominazione e durata

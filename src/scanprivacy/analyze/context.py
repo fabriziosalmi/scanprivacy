@@ -26,7 +26,7 @@ from ..knowledge.registry import (
     vendor_for,
 )
 from ..observe.browser import CookieSet, Observation, Request, StorageEntry
-from ..observe.docs import ART13_CONDITIONAL, DocumentEvidence, names_host
+from ..observe.docs import ART13_CONDITIONAL, DocumentEvidence, names_every_host
 
 # Cookie and storage keys that are tracking by construction. Name-based, so it
 # still works when the setting host is first-party: server-side GA4, proxied tag
@@ -287,6 +287,11 @@ class Context:
         doc = self.docs_by_kind.get(kind)
         return bool(doc and doc.ok)
 
+    def unread(self, kind: str) -> bool:
+        """The site links a document of this kind and it could not be read; see
+        `DocumentEvidence.unread`. False as soon as one was read."""
+        return not self.has_document(kind) and any(d.kind == kind and d.unread for d in self.documents)
+
     def header(self, name: str) -> str | None:
         return self.obs.response_headers.get(name.lower())
 
@@ -489,8 +494,7 @@ def build_context(
                 for d in documents
                 if d.ok
                 and d.kind in ("privacy", "cookie")
-                and fact.hosts
-                and all(names_host(d.text or "", host) for host in fact.hosts)
+                and names_every_host(d.text or "", fact.hosts)
             ]
             fact.declared = bool(fact.declared_in)
 

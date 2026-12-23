@@ -153,6 +153,14 @@ def test_any_finding_and_not_conformant_are_different_gates():
     assert _gate(informational_only, "not-conformant") == 0
 
 
+@pytest.mark.parametrize("fail_on", ["critical", "high", "info", "any-finding", "not-conformant"])
+def test_an_inconclusive_outcome_passes_no_gate(fail_on):
+    """A site behind a firewall's 403 has no critical finding because nobody saw it."""
+    unseen = _with(Verdict(conformant=False, grade=Grade.INCONCLUSIVE, counts={}))
+    assert _gate(unseen, fail_on) == 1
+    assert _gate(unseen, "never") == 0
+
+
 def test_a_missing_verdict_fails_closed():
     """An unreachable target has no verdict. Exiting 0 there would report a
     clean site because nothing could be observed — the exact inversion this

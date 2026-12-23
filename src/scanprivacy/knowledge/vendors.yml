@@ -549,6 +549,36 @@ vendors:
   - cloudflareinsights.com
   remediation:
     pattern: declare_processor
+- id: adobe-fonts
+  vendor: Adobe Systems Software Ireland Ltd / Adobe Inc.
+  product: Adobe Fonts (Typekit)
+  category: fonts
+  jurisdiction: US
+  transfer: non_eea
+  # Adobe states that no cookie is set to serve fonts to a website:
+  # https://www.adobe.com/privacy/policies/adobe-fonts.html
+  storage_access: false
+  # nothing on the device, and by the same page the address is received and not kept: whether
+  # loading it needs consent is arguable, so the engine does not settle it
+  consent_class: uncertain
+  data_types:
+  - ip
+  - user_agent
+  - referer
+  transfer_basis: dpf
+  hosts:
+  - use.typekit.net
+  - p.typekit.net
+  host_suffixes:
+  - .typekit.net
+  remediation:
+    # not self_host_asset: the licence does not allow the files to be served from elsewhere
+    pattern: replace_with_eu_alternative
+    alternatives:
+    - fontsource
+    - system_fonts
+    extra_steps:
+    - adobe_fonts_licence
 - id: adobe-analytics
   vendor: Adobe Systems Software Ireland Ltd
   product: Adobe Analytics / Experience Cloud

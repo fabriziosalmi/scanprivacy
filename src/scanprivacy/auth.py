@@ -114,7 +114,11 @@ async def require_api_key(
     # compare_digest on both branches: returning early for a missing header
     # and comparing for a present one leak nothing here, but a wrong-length
     # key must not be distinguishable from a wrong-value one.
-    if presented is None or not hmac.compare_digest(presented, expected):
+    # Bytes, not text: compare_digest raises on a string that is not ASCII, and a
+    # wrong key has to read as a wrong key. Headers arrive decoded as latin-1.
+    if presented is None or not hmac.compare_digest(
+        presented.encode("latin-1", "replace"), expected.encode("utf-8")
+    ):
         raise HTTPException(
             status_code=401,
             detail="a valid X-API-Key header is required",

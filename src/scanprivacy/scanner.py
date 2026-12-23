@@ -29,7 +29,7 @@ from .core.enums import ScanStatus
 from .core.models import ScanResult
 from .observe.browser import obs_to_dict, observe_url, launch_browser
 from .observe.discover import fallback_candidates, linked_why, pick_documents
-from .observe.docs import doc_to_dict, fetch_document, fetch_documents
+from .observe.docs import DocumentEvidence, doc_to_dict, fetch_document, fetch_documents
 from .observe.consent import run_refusal_pass
 from .observe.pages import select_pages, sibling_hosts
 from .observe.egress import EgressProxy
@@ -63,12 +63,19 @@ async def _collect_documents(browser, obs, robots, settings, limiter) -> list:
 
     documents = []
     if picked:
-        allowed = [
-            (kind, url, why)
-            for kind, url, why in picked
-            if not settings.respect_robots or await robots.allowed(url)
-        ]
+        allowed, forbidden = [], []
+        for kind, url, why in picked:
+            permitted = not settings.respect_robots or await robots.allowed(url)
+            (allowed if permitted else forbidden).append((kind, url, why))
         documents = await fetch_documents(browser, allowed, settings, limiter=limiter)
+        # Linked and not opened, because the site asks not to: said, rather than left to read as absent.
+        documents += [
+            DocumentEvidence(
+                kind=kind, url=url, status=None, ok=False, discovery=why, unread=True,
+                error_key="documents.error.robots",
+            )
+            for kind, url, why in forbidden
+        ]
 
     still_missing = [k for k in ("privacy", "cookie") if not any(d.kind == k and d.ok for d in documents)]
     for kind in still_missing:
@@ -82,6 +89,11 @@ async def _collect_documents(browser, obs, robots, settings, limiter) -> list:
             if evidence.ok:
                 break
     return documents
+
+
+def _load_note(obs) -> str:
+    """Which sentence explains that the entry page gave nothing to assess."""
+    return "verdict.http_error_note" if not obs.load_ok and (obs.status or 0) >= 400 else ""
 
 
 def _grade_evaluated(findings, observed_ok: bool, ctx) -> Any:
@@ -98,7 +110,16 @@ def _grade_evaluated(findings, observed_ok: bool, ctx) -> Any:
             note_key="verdict.rule_error_note",
             blocking_key="verdict.rule_error_blocking",
         )
-    return grade(findings, observed_ok=observed_ok)
+    verdict = grade(findings, observed_ok=observed_ok, note_key="" if observed_ok else _load_note(ctx.obs))
+    if observed_ok and verdict.conformant and ctx.unread("privacy"):
+        # What was found stands. What was not read cannot be called conformant.
+        return grade(
+            findings,
+            observed_ok=False,
+            note_key="verdict.notice_unread_note",
+            blocking_key="verdict.notice_unread_blocking",
+        )
+    return verdict
 
 
 async def scan(
@@ -169,6 +190,7 @@ async def _scan(
         try:
             await limiter.wait(urlsplit(url).netloc)
             entry = await observe_url(browser, url, settings)
+            entry.refuse_error_answer()
             if not entry.load_ok and entry.error and settings.ua_fallback_on_block:
                 # Some WAFs reject an unusual UA outright. One retry with a plain
                 # browser string: we are a browser, we just say so differently.
@@ -177,6 +199,7 @@ async def _scan(
                 # acceptable is the operator's call, not this function's.
                 await limiter.wait(urlsplit(url).netloc)
                 retried = await observe_url(browser, url, settings, user_agent=UA_FALLBACK)
+                retried.refuse_error_answer()
                 if retried.load_ok:
                     entry, ua_used = retried, UA_FALLBACK
 
@@ -422,7 +445,8 @@ async def refusal_scan(
     # PM-CNS-02. This pass declines to pretend it measured something.
     refusal_happened = consent_pass.attempt.performed
     if before.load_ok and refusal_happened:
-        result.verdict = _grade_evaluated(findings, True, ctx)
+        # the page after the refusal is the one assessed: if it did not load, nothing was
+        result.verdict = _grade_evaluated(findings, after.load_ok, ctx)
     else:
         result.verdict = grade(
             findings,

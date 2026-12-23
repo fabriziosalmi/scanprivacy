@@ -295,10 +295,10 @@ PM-SEC-01:
 PM-SEC-02:
   title: Referrer-Policy absent or permissive
   description: >
-    The site does not impose a restrictive referrer policy. Without one, every
-    request to a third party carries the full URL of the originating page: data
-    that can reveal what the user was reading, disclosed to that third party
-    without need.
+    The site does not impose a restrictive referrer policy. Without one the
+    browser decides: current ones send third parties only the originating
+    domain, older ones the full address of the page. A permissive policy such as
+    `unsafe-url` always sends it, and can reveal what the user was reading.
   remediation:
     summary: Set a restrictive Referrer-Policy.
     steps:

@@ -32,6 +32,10 @@ The prediction written before the first measurement was the wrong way round: it 
 
 Six elements were widened (controller, purposes, recipients, transfers, retention, last_updated), each only to the wordings the corpus showed were missed: "titolari del trattamento" in the plural, "are the controller", "We use this information to", "retained for 10 years", "effective as of", "Valida dal". Each widening is restricted to its context, because the cheap alternative (a bare "controller", "third party" or "we use") would make the element true on almost every notice and the finding worth nothing. Look-alike sentences that must not be accepted are pinned in `tests/test_art13_corpus.py`.
 
+### Check of 2026-12-23 (0.1.10)
+
+Controller, purposes, retention, rights and complaint were widened to the plain wordings of small sites, which this corpus of larger organisations does not contain. The documents were fetched again: all had changed since they were labelled, and four could not be read (`en-github`, `en-python`, `it-amazon`, `it-istat`). On the other 17 the result is identical before and after (precision 0.94, recall 0.90, 9 false positives), so the check shows no harm on this corpus; it does not measure the gain. The wordings and their look-alikes are pinned in `tests/test_false_accusations.py`.
+
 ## What is still missed or wrong
 
 - **A controller named but not called one.** Five notices identify who they are ("Mozilla (that's us)", "the Wikimedia Foundation operates the sites") without the word controller. No pattern can tell that from any sentence with a company name in it. These stay reported as missing, which is arguable under the article and is the safe direction.

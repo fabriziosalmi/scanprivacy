@@ -223,7 +223,8 @@ def _privacy_present(ctx: Context, s: Subject, arg: Any) -> bool:
 
 @predicate("missing_document")
 def _missing_document(ctx: Context, s: Subject, arg: Any) -> bool:
-    return not ctx.has_document(str(arg))
+    # linked and unreadable is a limit of this engine, not an absence
+    return not ctx.has_document(str(arg)) and not ctx.unread(str(arg))
 
 
 @predicate("document_link_absent")
@@ -242,6 +243,8 @@ def _art13_missing_any(ctx: Context, s: Subject, arg: Any) -> bool:
 def _cookie_section_incomplete(ctx: Context, s: Subject, arg: Any) -> bool:
     doc = ctx.docs_by_kind.get("cookie") or ctx.docs_by_kind.get("privacy")
     if doc is None or not doc.ok:
+        if ctx.unread("cookie") or ctx.unread("privacy"):
+            return False  # there is a document and it was not read: nothing can be said of it
         return bool(arg)  # no document at all is the incomplete case
     return (not all(doc.cookie_elements.values())) is bool(arg)
 
@@ -318,6 +321,8 @@ def _ai_marker_any(ctx: Context, s: Subject, arg: Any) -> bool:
 @predicate("ai_disclosure_absent")
 def _ai_disclosure_absent(ctx: Context, s: Subject, arg: Any) -> bool:
     disclosed = bool({"ai-meta-disclosure", "ai-generated-badge"} & set(ctx.ai_markers))
+    if ctx.unread("privacy"):
+        return False  # the notice may well say it: it was not read
     doc = ctx.docs_by_kind.get("privacy")
     if doc and doc.ok and re.search(
         r"\bintelligenza\s+artificiale\b|\bartificial\s+intelligence\b|\bai\b|\bllm\b|chatbot",

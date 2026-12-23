@@ -330,6 +330,18 @@ class Observation:
     def host(self) -> str:
         return urlsplit(self.final_url or self.url).netloc
 
+    def refuse_error_answer(self) -> None:
+        """An error page is not the site.
+
+        A firewall's 403 or a server's 500 loads, renders and has headers, so the rules
+        read it as the site and reported what it lacks: "no privacy notice", certain and
+        critical, about a site nobody had seen. For the page the verdict rests on, an
+        error status means the site was not observed. The evidence is kept as recorded.
+        """
+        if self.load_ok and self.status is not None and self.status >= 400:
+            self.load_ok = False
+            self.error = f"HTTP {self.status}"
+
 
 _MS_PER_SECOND = 1000
 
@@ -729,9 +741,17 @@ async def observe_in_context(context, url: str, settings: Settings = DEFAULTS) -
                 # link set is then incomplete and page selection depends on it.
                 obs.probe_failed("anchor", exc)
                 continue
-            if not href or href.startswith(("javascript:", "#")):
+            if not href or href.startswith("javascript:"):
                 continue
             resolved = urljoin(base, href)
+            if href.startswith("#"):
+                # Not another page, but it may lead to the notice: a one-page site keeps it
+                # in a section of its own ("#privacy").
+                if len(href) > 1 and LEGAL_LINK_PATTERNS["privacy"].search(href):
+                    if ("privacy", resolved) not in seen:
+                        seen.add(("privacy", resolved))
+                        obs.legal_links.append(LegalLink(kind="privacy", text=text[:120], href=resolved))
+                continue
             if len(all_links) < settings.max_links_recorded and resolved not in all_links:
                 all_links.append(resolved)
             for kind, pat in LEGAL_LINK_PATTERNS.items():

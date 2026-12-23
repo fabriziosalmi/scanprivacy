@@ -88,8 +88,8 @@
     "it": "Il sito non chiede ai browser di usare sempre la connessione protetta."
   },
   "PM-SEC-02": {
-    "en": "Other companies may learn which of your pages a visitor was reading.",
-    "it": "Altre aziende possono venire a sapere quale tua pagina stava leggendo chi visita."
+    "en": "The site leaves it to the browser how much other companies learn about the page being read.",
+    "it": "Il sito lascia al browser la scelta di quanto dire alle altre aziende sulla pagina che si stava leggendo."
   },
   "PM-SEC-03": {
     "en": "A safety net is missing: the browser would not stop an unwanted script from sending data elsewhere.",
