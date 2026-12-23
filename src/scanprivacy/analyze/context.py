@@ -32,31 +32,53 @@ from ..observe.docs import ART13_CONDITIONAL, DocumentEvidence, names_every_host
 # still works when the setting host is first-party: server-side GA4, proxied tag
 # managers, plugins that write the identifier themselves.
 TRACKING_KEY_PATTERNS: list[tuple[re.Pattern[str], str]] = [
-    (re.compile(r"^_ga($|_)|^_gid$|^_gat|^_gcl_", re.I), "google-analytics"),
+    (re.compile(r"^_ga($|_)|^_gid$|^_gat", re.I), "google-analytics"),
+    (re.compile(r"^_gcl_|^__gads$|^__gpi$", re.I), "google-ads"),
     (re.compile(r"^__utm", re.I), "google-analytics"),
     (re.compile(r"^_fbp$|^_fbc$|^fr$", re.I), "meta-pixel"),
-    (re.compile(r"^_hj", re.I), "hotjar"),
+    (re.compile(r"^_hj(?!OptOut)", re.I), "hotjar"),
     (re.compile(r"^_clck$|^_clsk$|^MUID$|^CLID$", re.I), "microsoft-clarity"),
-    (re.compile(r"^_pk_(id|ses)", re.I), "matomo-cloud"),
     (re.compile(r"^IDE$|^test_cookie$|^NID$|^DSID$", re.I), "google-ads"),
-    (re.compile(r"^bcookie$|^li_(sugr|gc)$|^UserMatchHistory$|^lidc$", re.I), "linkedin-insight"),
-    (re.compile(r"^_uet(sid|vid)", re.I), "microsoft-clarity"),
-    (re.compile(r"^__hs|^hubspotutk$", re.I), "hubspot"),
+    (re.compile(r"^bcookie$|^li_sugr$|^UserMatchHistory$", re.I), "linkedin-insight"),
+    (re.compile(r"^_uet(sid|vid)", re.I), None),
+    (re.compile(r"^__hs(tc|sc|src)$|^hubspotutk$", re.I), "hubspot"),
+    (re.compile(r"^_ttp$|^_tt_enable_cookie$", re.I), "tiktok-pixel"),
+    (re.compile(r"^_ym_(uid|d)$", re.I), "yandex-metrica"),
+    (re.compile(r"^VISITOR_INFO1_LIVE$", re.I), "youtube"),
+    (re.compile(r"^AMCV_|^s_vi$", re.I), "adobe-analytics"),
+    (re.compile(r"^personalization_id$", re.I), "x-twitter"),
+    (re.compile(r"^_pin_unauth$|^cto_bundle$|^mp_.+_mixpanel$", re.I), None),
     (re.compile(r"^intercom-", re.I), "intercom"),
-    (re.compile(r"^tk_(ai|qs|r3d)|^wordpress_test", re.I), "wordpress-stats"),
+    (re.compile(r"^tk_(ai|qs|r3d)", re.I), "wordpress-stats"),
     (re.compile(r"^AMP_|^ajs_", re.I), None),
 ]
+
+# Names short or ordinary enough that a site uses them for its own purposes: they identify a tracker
+# only on that tracker's own domain.
+_ONLY_THIRD_PARTY = re.compile(r"^(fr|IDE|NID|DSID|MUID|CLID|test_cookie|s_vi|personalization_id)$", re.I)
 
 # Consent-proof, security and preference keys: their presence is not a finding.
 FUNCTIONAL_KEY_PATTERNS: list[re.Pattern[str]] = [
     re.compile(r"cookie[-_]?(consent|notice|law|yes|bot)|iub|CookieConsent|cmplz|borlabs|klaro|euconsent", re.I),
-    re.compile(r"^(cf_clearance|__cf_bm|_cfuvid|__cflb|AWSALB|AWSALBCORS|incap_ses|visid_incap)", re.I),
-    re.compile(r"^(theme|lang|locale|i18n|color[-_]?scheme|font[-_]?size|sidebar|darkmode)", re.I),
+    # the record of a choice or of a refusal
     re.compile(
-        r"^(PHPSESSID|JSESSIONID|ASP\.NET_SessionId|csrftoken|XSRF-TOKEN|__Host-|__Secure-|wordpress_sec)",
+        r"^(Optanon(Consent|AlertBoxClosed)|didomi_token|axeptio_\w+|tarteaucitron|moove_gdpr_popup|uc_settings|"
+        r"uc_user_interaction|__hs_(opt_out|do_not_track|cookie_cat_pref|initial_opt_in)|li_gc|_hjOptOut|"
+        r"mtm_(cookie_)?consent(_removed)?)$",
+        re.I,
+    ),
+    re.compile(r"^(lidc|wordpress_test_cookie)$", re.I),  # load balancing; whether cookies work at all
+    re.compile(r"^(cf_clearance|__cf_bm|_cfuvid|__cflb|AWSALB|AWSALBCORS|incap_ses|visid_incap)", re.I),
+    re.compile(r"^(theme|lang|locale|i18n|color[-_]?scheme|font[-_]?size|side[-_]?(bar|menu|cart)|darkmode)", re.I),
+    re.compile(
+        r"^(PHPSESSID|JSESSIONID|ASP\.NET_SessionId|csrftoken|XSRF-TOKEN|wordpress_sec|(__Host-|__Secure-)?(next-auth|authjs)\.)",
         re.I,
     ),
 ]
+
+ACTIVE_RESOURCE_TYPES = frozenset(
+    {"script", "xhr", "fetch", "document", "iframe", "eventsource", "websocket", "other"}
+)
 
 # Processors that never appear as a subresource host because they *are* the
 # first-party origin: CDN, edge, static hosting. They receive the visitor's IP
@@ -73,7 +95,7 @@ HEADER_SIGNATURES: list[tuple[re.Pattern[str], str, str]] = [
     (re.compile(r".+"), "x-amz-cf-id", "aws-cloudfront"),
     (re.compile(r"AmazonS3|CloudFront", re.I), "server", "aws-cloudfront"),
     (re.compile(r".+"), "fly-request-id", "fly-io"),
-    (re.compile(r"Fastly|Varnish", re.I), "x-served-by", "fastly"),
+    (re.compile(r"\bcache-[a-z]{3}", re.I), "x-served-by", "fastly"),
 ]
 
 
@@ -87,8 +109,13 @@ def infra_from_headers(headers: dict[str, str]) -> list[str]:
     return out
 
 
-def classify_key(name: str) -> tuple[DataClass, str | None]:
-    """Return (class, vendor id hint) for a cookie name or storage key."""
+def classify_key(name: str, first_party: bool = False) -> tuple[DataClass, str | None]:
+    """Return (class, vendor id hint) for a cookie name or storage key.
+
+    `_pk_id` (Matomo) is deliberately neither: whether it needs consent depends on a configuration
+    that is not visible from outside, and Web Analytics Italia sets it exempt."""
+    if first_party and _ONLY_THIRD_PARTY.search(name):
+        return DataClass.UNKNOWN, None
     for pattern, vendor_id in TRACKING_KEY_PATTERNS:
         if pattern.search(name):
             return DataClass.TRACKING, vendor_id
@@ -243,7 +270,14 @@ class Context:
         from ..core.enums import ConsentClass
 
         return [
-            v for v in self.third_party_vendors if v.vendor.consent_class is ConsentClass.REQUIRED
+            v
+            for v in self.third_party_vendors
+            if v.vendor.consent_class is ConsentClass.REQUIRED
+            # Art. 5(3) is about the device: a file server that stores nothing does not engage it, nor
+            # does an image, and what an embed loads inside itself is not the site's choice
+            and v.vendor.storage_access
+            and v.via_embed is None
+            and set(v.resource_types) & ACTIVE_RESOURCE_TYPES
         ]
 
     @property
@@ -439,7 +473,8 @@ def build_context(
             if not host:
                 continue
             first_party = is_first_party(host, site_host)
-            key = f"self-{ctx.site_domain}" if first_party else vendor_for(host).id
+            found = None if first_party else vendor_for(host, req.path)
+            key = found.id if found else f"self-{ctx.site_domain}"
 
             embed = _embed_origin(req, site_host)
             if embed is None:
@@ -449,7 +484,7 @@ def build_context(
 
             fact = ctx.vendors.get(key)
             if fact is None:
-                vendor = _first_party_vendor(ctx.site_domain) if first_party else vendor_for(host)
+                vendor = found or _first_party_vendor(ctx.site_domain)
                 fact = VendorFact(vendor=vendor, first_party=first_party)
                 ctx.vendors[key] = fact
             if host not in fact.hosts:
@@ -484,7 +519,9 @@ def build_context(
             fact.transfer = TransferScope.EEA
             fact.declared = True
             continue
-        fact.transfer = transfer_scope(fact.hosts[0]) if fact.hosts else fact.vendor.transfer
+        fact.transfer = (
+            transfer_scope(fact.hosts[0]) if fact.hosts and not fact.vendor.known else fact.vendor.transfer
+        )
         fact.declared = fact.vendor.id in ctx.declared_vendor_ids
         fact.declared_in = [d.kind for d in documents if fact.vendor.id in d.declared_vendors]
         if not fact.vendor.known:
@@ -508,8 +545,8 @@ def build_context(
             if identity in seen_cookies:
                 continue
             seen_cookies.add(identity)
-            data_class, hint = classify_key(cookie.name)
             third_party = not is_first_party(cookie.domain.lstrip("."), site_host)
+            data_class, hint = classify_key(cookie.name, first_party=not third_party)
             vendor_id = hint or (vendor_for(cookie.domain.lstrip(".")).id if third_party else None)
             ctx.cookies.append(
                 CookieFact(
@@ -526,7 +563,7 @@ def build_context(
             if identity in seen_storage:
                 continue
             seen_storage.add(identity)
-            data_class, hint = classify_key(entry_key.key)
+            data_class, hint = classify_key(entry_key.key, first_party=True)
             ctx.storage.append(
                 StorageFact(
                     entry=entry_key,

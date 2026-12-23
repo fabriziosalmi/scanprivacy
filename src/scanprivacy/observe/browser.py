@@ -45,7 +45,8 @@ LEGAL_LINK_PATTERNS: dict[str, re.Pattern[str]] = {
 # changes the legal reading of a pre-consent tracker: the site knows it needs
 # consent and loaded the tracker anyway.
 CMP_MARKERS: dict[str, re.Pattern[str]] = {
-    "iubenda": re.compile(r"iubenda", re.I),
+    # the consent product only: iubenda also hosts notices, and a link to one collects no consent
+    "iubenda": re.compile(r"iubenda[_-]cs|(?:cs|embeds)\.iubenda\.com|_iub\.csConfiguration|_iub\s*\[?.{0,12}csConfiguration", re.I),
     "cookiebot": re.compile(r"cookiebot|usercentrics", re.I),
     "onetrust": re.compile(r"onetrust|cookielaw\.org|optanon", re.I),
     "cookieyes": re.compile(r"cookieyes", re.I),
@@ -71,13 +72,15 @@ CMP_MARKERS: dict[str, re.Pattern[str]] = {
     "sourcepoint": re.compile(r"sourcepoint|sp-prod\.net", re.I),
 }
 
+OWN_BANNER = "cookie banner"
+
 # AI transparency markers (EU AI Act Art. 50: content generated or manipulated
 # by AI must be disclosed to the user). Deterministic surface signals only.
 AI_MARKERS: dict[str, re.Pattern[str]] = {
     "ai-meta-disclosure": re.compile(
         r'<meta[^>]+name=["\'](?:ai-generated|ai-disclosure|generator-ai)["\']', re.I
     ),
-    "ai-chat-widget": re.compile(r"chatbot|ai-assistant|openai|anthropic|dialogflow", re.I),
+    "ai-chat-widget": re.compile(r"chatbot|ai-assistant|openai|anthropic|dialogflow|chatbase|voiceflow|botpress", re.I),
     "ai-generated-badge": re.compile(r"generato\s+con\s+(?:l.?)?(?:ia|ai)|ai[- ]generated|generated\s+by\s+ai", re.I),
 }
 
@@ -90,7 +93,13 @@ AI_MARKERS: dict[str, re.Pattern[str]] = {
 _LOADS_CODE = {"script", "iframe", "embed", "object"}
 _HEADINGS = {"h1", "h2", "h3", "h4", "h5", "h6"}
 # an id or class counts when it *starts* with the name: `tag-openai` on a blog post is a topic
-_COMPONENT_NAME = re.compile(r"(?:chatbot|ai-assistant|dialogflow|df-messenger)", re.I)
+_COMPONENT_NAME = re.compile(
+    r"(?:chatbot|ai-assistant|dialogflow|df-messenger|chatbase|voiceflow|botpress)"
+    r"(?:$|[-_](?:widget|container|button|bubble|window|root|frame|iframe|launcher|toggle|messenger|chat|box|id|key)\b)",
+    re.I,
+)
+# a site built by a framework names its own bundles after its pages: `app/blog/chatbot-guide/page-1a2b.js`
+_OWN_BUNDLE = re.compile(r"/_next/|/_nuxt/|/_astro/|/chunks?/|/(?:blog|news|articoli|posts?)/", re.I)
 
 
 class _Components(HTMLParser):
@@ -101,7 +110,8 @@ class _Components(HTMLParser):
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         values = {name: value or "" for name, value in attrs}
         pattern = AI_MARKERS["ai-chat-widget"]
-        if tag in _LOADS_CODE and pattern.search(values.get("src") or values.get("data") or ""):
+        loaded = values.get("src") or values.get("data") or ""
+        if tag in _LOADS_CODE and pattern.search(loaded) and not _OWN_BUNDLE.search(loaded):
             self.found = True
         elif "-" in tag and pattern.search(tag):
             self.found = True
@@ -111,6 +121,66 @@ class _Components(HTMLParser):
                 self.found = True
             elif any(name.startswith("data-") and _COMPONENT_NAME.match(name[5:]) for name in values):
                 self.found = True
+
+
+_NOT_CODE = re.compile(r"json|template|text/plain", re.I)
+_TAXONOMY = re.compile(r"^(?:tag|category|post|topic|page)-", re.I)
+
+
+class _ConsentMarkup(HTMLParser):
+    """What a page loads or builds, as opposed to what it says: an article about a consent platform,
+    and a link to a notice hosted by one, are not a mechanism to collect consent."""
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.parts: list[str] = []
+        self._in_code = False
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        values = {name: value or "" for name, value in attrs}
+        if tag == "script":
+            self._in_code = not _NOT_CODE.search(values.get("type", ""))
+        if tag in _LOADS_CODE:
+            self.parts += [values.get("src", ""), values.get("data", "")]
+        elif tag == "link" and re.search(r"stylesheet|preload", values.get("rel", ""), re.I):
+            self.parts.append(values.get("href", ""))
+        if tag not in _HEADINGS and tag not in ("a", "article", "body"):
+            self.parts.append(values.get("id", ""))
+            self.parts += [c for c in values.get("class", "").split() if not _TAXONOMY.match(c)]
+            self.parts += [name for name in values if name.startswith("data-")]
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag == "script":
+            self._in_code = False
+
+    def handle_data(self, data: str) -> None:
+        if self._in_code:
+            self.parts.append(data)
+
+
+def consent_markers_of(html: str, loaded: list[str] | None = None) -> list[str]:
+    """The consent platforms a page runs. `loaded` is the address of every script and style it requested."""
+    parser = _ConsentMarkup()
+    parser.feed(html)
+    parser.close()
+    seen = "\n".join([*parser.parts, *(loaded or [])])
+    return sorted(name for name, pattern in CMP_MARKERS.items() if pattern.search(seen))
+
+
+# A banner the site wrote itself. It counts only if it is an element named for cookies or consent that
+# offers a button to accept: a bar that only informs collects nothing.
+_OWN_BANNER_JS = """() => {
+  const named = /(^|[-_ ])(cookies?|consent|gdpr)([-_ ]|$)|cookie-?(banner|bar|consent|popup|modal|notice)/i;
+  const accept = /^\\W*(accett|acconsent|consent|accept|agree|allow|i agree|ok\\b|ho capito|akzept|zustimm|accepter|aceptar)/i;
+  for (const el of document.querySelectorAll('[id],[class]')) {
+    if (/^(HTML|BODY|SCRIPT|STYLE|A|ARTICLE)$/.test(el.tagName)) continue;
+    if (!named.test(el.id + ' ' + (el.getAttribute('class') || ''))) continue;
+    for (const b of el.querySelectorAll('button,[role=button],input[type=button],input[type=submit],a')) {
+      if (accept.test((b.innerText || b.value || '').trim())) return true;
+    }
+  }
+  return false;
+}"""
 
 
 def ai_markers_of(html: str) -> list[str]:
@@ -380,7 +450,7 @@ _WORKERS_JS = """async () => navigator.serviceWorker
   : []"""
 
 _FORMS_JS = """() => {
-  return Array.from(document.querySelectorAll('form')).slice(0, 20).map(f => ({
+  return Array.from(document.querySelectorAll('form')).slice(0, 500).map(f => ({
     action: f.getAttribute('action') || '',
     method: (f.getAttribute('method') || 'get').toLowerCase(),
     fields: Array.from(f.querySelectorAll('input,select,textarea')).slice(0, 40)
@@ -724,12 +794,26 @@ async def observe_in_context(context, url: str, settings: Settings = DEFAULTS) -
         html = await page.content()
         obs.html = html
         obs.html_len = len(html)
-        obs.cmp_detected = sorted(n for n, pat in CMP_MARKERS.items() if pat.search(html))
+        loaded = [r.url for r in obs.requests if r.resource_type in ("script", "stylesheet")]
+        obs.cmp_detected = consent_markers_of(html, loaded)
+        if not obs.cmp_detected:
+            try:
+                if await page.evaluate(_OWN_BANNER_JS):
+                    obs.cmp_detected = [OWN_BANNER]
+            except Exception as exc:
+                obs.probe_failed("consent_banner", exc)
         obs.ai_markers = ai_markers_of(html)
 
         # legally relevant links, deduplicated by (kind, resolved href), and
         # the full link set used to choose which other pages to observe
-        base = obs.final_url
+        # `<base href>` changes what every relative address on the page means
+        try:
+            base = str(await page.evaluate("() => document.baseURI")) or obs.final_url
+        except Exception as exc:
+            obs.probe_failed("base_uri", exc)
+            base = obs.final_url
+        if not base.startswith(("http://", "https://")):
+            base = obs.final_url
         seen: set[tuple[str, str]] = set()
         all_links: list[str] = []
         for a in await page.query_selector_all("a[href]"):
@@ -745,6 +829,7 @@ async def observe_in_context(context, url: str, settings: Settings = DEFAULTS) -
                 continue
             resolved = urljoin(base, href)
             if href.startswith("#"):
+                resolved = urljoin(obs.final_url, href)
                 # Not another page, but it may lead to the notice: a one-page site keeps it
                 # in a section of its own ("#privacy").
                 if len(href) > 1 and LEGAL_LINK_PATTERNS["privacy"].search(href):
@@ -763,7 +848,10 @@ async def observe_in_context(context, url: str, settings: Settings = DEFAULTS) -
                     obs.legal_links.append(LegalLink(kind=kind, text=text[:120], href=resolved))
 
         try:
-            for f in await page.evaluate(_FORMS_JS):
+            unique: dict[str, dict[str, Any]] = {}
+            for f in await page.evaluate(_FORMS_JS):  # a shop repeats one form for every product
+                unique.setdefault(repr((f["action"], f["method"], f["fields"], f.get("hasPassword"))), f)
+            for f in list(unique.values())[:100]:
                 action = urljoin(base, f["action"]) if f["action"] else obs.final_url
                 obs.forms.append(
                     FormInfo(

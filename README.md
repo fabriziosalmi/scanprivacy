@@ -104,8 +104,9 @@ vendor is a data change, never code, never a rule.
 
 **It reads the site's own documents.** The engine compares what a site
 *declares* with what it *does*. That gap (`PM-DIS-01`) is the finding an
-authority acts on, and it needs no judgement: either the notice names that
-recipient, or it does not.
+authority looks at. Whether the notice names a recipient can be read off the
+text; whether it covers it with a category, which Art. 13 also allows, is left to
+the reader and said so.
 
 **Findings carry no sentences.** A scan result holds canonical values, catalogue
 keys and parameters. Sentences are assembled at render time, so the same scan
@@ -189,11 +190,11 @@ therefore covered:
   that a visitor arrived, so it is a recipient like any other: the transfer and
   disclosure rules already reach it. Adding them was a data change, not a rule.
 - **Session cookie hygiene**: a session identifier without `HttpOnly` is
-  readable by every third-party script on the page, and a stolen session
-  identifier is a logged-in user with no password involved. Without `Secure`,
+  readable by every script on the page, and if it identifies a signed-in user
+  whoever obtains it can take over the session. The cookie is recognised by name. Without `Secure`,
   one plain-HTTP request discloses it.
 - **Login form posture**: a password field on a page served over plain HTTP, a
-  form posting credentials to a third-party domain, a credential page that can
+  form posting credentials to another domain, a credential page that can
   be framed by another site.
 
 Not covered, deliberately: multi-factor policy, password rules, role models.
@@ -352,7 +353,7 @@ SVG is generated locally, committed, and loads nothing.
 core/        enums.py (canonical vocabularies) · models.py (language-neutral) · graph.py · target.py
 i18n/        translator.py · escaping.py · locales/{en,it}/
 knowledge/   registry.py · remediation.py · vendors.yml · consent.yml · platforms.yml · frameworks.yml
-rules/       32 logic-only rules: 28 passive, 4 in the refusal pass (see rules/README.md)
+rules/       33 logic-only rules: 29 passive, 4 in the refusal pass (see rules/README.md)
 observe/     browser.py · pages.py · discover.py · docs.py · consent.py · tls.py · robots.py · egress.py · guard.py · rate.py · vantage.py
 analyze/     context.py (facts) -> subjects.py · predicates.py · engine.py -> graph.py · verdict.py · diff.py · dpia.py · fleet.py · verify.py
 report/      render.py (facts -> sentences, once) · markdown.py · pdf.py · sarif.py · badge.py · attestation.py · anchor.py · record.py · templates/
@@ -437,7 +438,7 @@ detectors do not cover, a robots.txt that forbids it) and nothing worse was foun
 pass, if no refusal actually happened: a pass that found no consent mechanism,
 or could not use the one it found, has not observed what survives a refusal,
 and zero findings there means "never asked" rather than "clean". `scanprivacy scan` exits `1`
-when the verdict is not conformant, so it works as a CI gate. An
+when there is a critical or high finding, so it works as a CI gate. An
 `INCONCLUSIVE` outcome fails every `--fail-on` threshold except `never`.
 
 ## Development

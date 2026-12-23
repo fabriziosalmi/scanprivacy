@@ -8,7 +8,7 @@
 # what the page itself exposes to a visitor who opens it.
 id: PM-IAM-04
 severity: high
-confidence: certain
+confidence: probable
 subject: form
 tags:
 - identity

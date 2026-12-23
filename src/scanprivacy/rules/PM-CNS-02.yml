@@ -7,7 +7,7 @@
 # describe the fact the rule claims to have found?
 id: PM-CNS-02
 severity: high
-confidence: certain
+confidence: probable
 subject: site
 tags:
 - consent

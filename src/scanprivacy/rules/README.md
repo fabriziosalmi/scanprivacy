@@ -91,6 +91,8 @@ than from the rule.
 - `art13_missing_any: true|false`: only elements due in every case.
 - `cookie_section_incomplete: true|false`
 - `header_missing: <header-name>`
+- `hsts_not_in_force: true|false`: absent, or present with `max-age=0`.
+- `page_not_https: true|false`: the entry page was delivered over HTTP; loopback addresses excluded.
 - `header_regex_not_matching: {name: X, regex: Y}`
 - `tls_classification: free|commercial|unknown`
 - `cmp_present: true|false`

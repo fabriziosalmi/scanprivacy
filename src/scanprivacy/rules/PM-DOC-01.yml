@@ -7,7 +7,7 @@
 # describe the fact the rule claims to have found?
 id: PM-DOC-01
 severity: critical
-confidence: certain
+confidence: probable
 subject: site
 tags:
 - notice

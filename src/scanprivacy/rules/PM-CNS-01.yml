@@ -7,7 +7,7 @@
 # describe the fact the rule claims to have found?
 id: PM-CNS-01
 severity: critical
-confidence: certain
+confidence: probable
 subject: vendor
 tags:
 - consent

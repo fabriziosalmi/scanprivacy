@@ -85,7 +85,7 @@
 
   {% if scan.quick_wins %}
   <div class="nota">
-    {{ t.t('report.legend.quick_wins', n=scan.quick_wins|length,
+    {{ t.plural('report.legend.quick_wins', scan.quick_wins|length,
            ids=(scan.quick_wins[:6]|map(attribute='id')|join(', '))|e)|safe }}
   </div>
   {% endif %}

@@ -4,6 +4,24 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 
 ## [Unreleased]
 
+## [0.1.11]
+
+A review of every rule against its condition and its legal text. Claims a site could disprove are gone or say what was actually observed.
+
+- **Behaviour change, refusal pass:** a consent platform that saves the refusal after a round trip is given the time to do so. The page was closed at once, and a site that honoured the refusal was reported as ignoring it (`PM-REJ-01`, critical). A cookie or key left from before the refusal is reported as still present, not as written again; `PM-REJ-02` is high instead of critical. `PM-REJ-01` needs a service that uses the device's storage.
+- **Behaviour change, consent:** a banner the site wrote itself is recognised when it can be accepted; the report said there was none. A link to a notice hosted by iubenda, or an article naming a consent platform, is no longer taken for a consent mechanism. File servers that store nothing (jsDelivr, cdnjs, unpkg, Google Fonts and others) no longer count as services requiring consent, nor does a single image or what an embed loads inside itself.
+- **Behaviour change, transfers and disclosure:** `PM-TRF-01` (high) no longer fires for a recipient the notice names and that relies on the EU-US Data Privacy Framework, nor for a country with an adequacy decision: those are `PM-TRF-02` (info). It no longer says that a company is "established in" the country of its group. `PM-DIS-01` is medium and probable instead of high and certain, because Art. 13(1)(e) also allows categories of recipients, and does not fire when a linked cookie policy could not be read.
+- **Behaviour change, cookies:** `wordpress_test_cookie`, LinkedIn's `li_gc` and `lidc`, and the cookies that record a refusal are not tracking. Matomo's `_pk_*` is not determinable from outside. TikTok, Google Ads, Yandex, YouTube and Adobe identifiers are recognised. `__Secure-` and `__Host-` no longer make a cookie functional.
+- **Behaviour change:** two customers of a shared platform (`a.github.io`, `b.github.io`) are two sites. A page of the site that leads to another one is not charged to it.
+- New rule `PM-SEC-04` (high): the page is delivered over HTTP with no redirect to HTTPS (#72).
+- Headers: HSTS with `max-age=0`, `frame-ancestors *`, `X-Frame-Options: ALLOW-FROM` and `no-referrer-when-downgrade` protect nothing and are reported; `origin-when-cross-origin` no longer is. Framing is judged on the page that holds the password field, not on the home page.
+- Forms: a form whose visitor enters nothing, or only a search, is not a disclosure. Every form of the page is read, a repeated one once. `PM-IAM-03` names the page, not the destination. Session cookies are matched by whole name (`sidebar_state` was one) and only when they are the site's own.
+- Vendors: Maps and reCAPTCHA on `www.google.com`, embedded Facebook and LinkedIn content, WordPress.com files, Vercel Web Analytics and the DoubleClick subdomains are named for what they are. Fastly is recognised.
+- Notices: "Google Analytics is not used" is a denial. A link to a social profile, the word "clarity" or "plausible", "Adobe Reader" and text in an HTML comment declare nobody. A telephone number or a postal address is a contact. Recipients and transfers are conditional elements of Art. 13.
+- `PM-AI-01`: the Italian preposition "ai" no longer counts as a disclosure, and a page about chatbots is not a chatbot.
+- Relative links follow `<base href>`. Pages such as `/carta-dei-servizi` are no longer skipped. A robots.txt that answers with a server error forbids the scan, as RFC 9309 says. The certificate is checked against the public roots, so a company proxy's is not shown as the site's.
+- Wording: the verdict says whether there are critical or high findings, not whether the site is "conformant". `PM-DPIA-01` says five criteria of nine cannot be observed (it said four). Singular forms and undetermined countries read correctly. ISO/IEC 27701 7.3.4 replaces 7.3.5; references that apply only to public bodies say so.
+
 ## [0.1.10]
 
 What the engine could not see is no longer reported as something the site lacks.

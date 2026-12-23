@@ -47,11 +47,11 @@ nis2:21.2.h: "NIS2 Directive (EU) 2022/2555 Art. 21(2)(h): cryptography and encr
 # --------------------------------------------------- Italy (jurisdiction pack)
 it:privacy-code:122: Art. 122 of the Italian Privacy Code (Legislative Decree 196/2003)
 it:garante:cookie-2021: Italian DPA guidelines on cookies and other tracking tools, 10 June 2021
-it:garante:cookie-2021-4: "Italian DPA guidelines on cookies, 10 June 2021, § 4: prior blocking"
+it:garante:cookie-2021-4: "Italian DPA guidelines on cookies, 10 June 2021, prior blocking"
 it:const:97: "Art. 97 of the Italian Constitution: sound administration"
 it:law-241:1: "Art. 1 of Italian Law 241/1990: economy of administrative action"
 it:agid:transparency: "AgID: transparency obligations for public bodies"
-it:agid:comms-protection: "AgID minimum ICT security measures: protection of communications"
+it:agid:comms-protection: "AgID minimum ICT security measures (public bodies): protection of communications"
 it:agid:economy: Economy in the acquisition of services by public bodies
 
 # ------------------------------------------------- ISO/IEC 27001:2022 Annex A
@@ -69,15 +69,15 @@ iso27001:A.8.26: "ISO/IEC 27001:2022 A.8.26: application security requirements"
 iso27001:A.8.28: "ISO/IEC 27001:2022 A.8.28: secure coding"
 
 # ------------------------------------------------------- ISO/IEC 27701:2019
-iso27701:7.2.2: "ISO/IEC 27701 7.2.2: identify lawful basis"
-iso27701:7.2.3: "ISO/IEC 27701 7.2.3: determine when and how consent is to be obtained"
-iso27701:7.2.6: "ISO/IEC 27701 7.2.6: contracts with PII processors"
-iso27701:7.2.8: "ISO/IEC 27701 7.2.8: records related to processing PII"
-iso27701:7.3.1: "ISO/IEC 27701 7.3.1: determining and fulfilling obligations to PII principals"
-iso27701:7.3.2: "ISO/IEC 27701 7.3.2: determining information for PII principals"
-iso27701:7.3.3: "ISO/IEC 27701 7.3.3: providing information to PII principals"
-iso27701:7.3.5: "ISO/IEC 27701 7.3.5: providing mechanism to modify or withdraw consent"
-iso27701:7.5.1: "ISO/IEC 27701 7.5.1: identify basis for PII transfer between jurisdictions"
+iso27701:7.2.2: "ISO/IEC 27701:2019 7.2.2: identify lawful basis"
+iso27701:7.2.3: "ISO/IEC 27701:2019 7.2.3: determine when and how consent is to be obtained"
+iso27701:7.2.6: "ISO/IEC 27701:2019 7.2.6: contracts with PII processors"
+iso27701:7.2.8: "ISO/IEC 27701:2019 7.2.8: records related to processing PII"
+iso27701:7.3.1: "ISO/IEC 27701:2019 7.3.1: determining and fulfilling obligations to PII principals"
+iso27701:7.3.2: "ISO/IEC 27701:2019 7.3.2: determining information for PII principals"
+iso27701:7.3.3: "ISO/IEC 27701:2019 7.3.3: providing information to PII principals"
+iso27701:7.3.4: "ISO/IEC 27701:2019 7.3.4: providing mechanism to modify or withdraw consent"
+iso27701:7.5.1: "ISO/IEC 27701:2019 7.5.1: identify basis for PII transfer between jurisdictions"
 
 # ------------------------------------------ SOC 2 (AICPA Trust Services Criteria)
 soc2:CC6.6: "SOC 2 CC6.6: logical access security measures against external threats"
@@ -91,6 +91,6 @@ soc2:P6.1: "SOC 2 P6.1: consent for disclosure of personal information to third 
 
 gdpr:35: "GDPR Art. 35: data protection impact assessment"
 gdpr:35.7: "GDPR Art. 35(7): minimum content of an assessment"
-edpb:wp248: "EDPB guidelines WP248 rev.01: criteria for a likely high risk"
+edpb:wp248: "Guidelines WP248 rev.01 (Article 29 Working Party, endorsed by the EDPB): criteria for a likely high risk"
 edpb:recommendations-01-2020: "EDPB Recommendations 01/2020: supplementary measures for transfers"
-iso27701:7.2.5: "ISO/IEC 27701 7.2.5: privacy impact assessment"
+iso27701:7.2.5: "ISO/IEC 27701:2019 7.2.5: privacy impact assessment"

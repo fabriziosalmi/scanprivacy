@@ -8,8 +8,8 @@
     "it": "Chi visita potrebbe parlare con un assistente automatico senza che nessuno glielo dica."
   },
   "PM-CNS-01": {
-    "en": "A service that needs the visitor's permission starts before they give it.",
-    "it": "Un servizio che richiede il permesso di chi visita parte prima di averlo."
+    "en": "A service that normally needs the visitor's permission starts before they give it.",
+    "it": "Un servizio che di norma richiede il permesso di chi visita parte prima di averlo."
   },
   "PM-CNS-02": {
     "en": "The site uses services that need permission, and no way to give or refuse it was found.",
@@ -64,16 +64,16 @@
     "it": "Quello che si scrive in un modulo va a un altro dominio, che può essere di un'altra azienda."
   },
   "PM-IAM-01": {
-    "en": "The cookie that keeps people signed in can be read by any script on the page.",
-    "it": "Il cookie che tiene collegato l'utente può essere letto da qualunque script della pagina."
+    "en": "A cookie that looks like a sign-in cookie can be read by any script on the page.",
+    "it": "Un cookie che sembra di accesso può essere letto da qualunque script della pagina."
   },
   "PM-IAM-02": {
-    "en": "The cookie that keeps people signed in could travel unprotected.",
-    "it": "Il cookie che tiene collegato l'utente potrebbe viaggiare senza protezione."
+    "en": "A cookie that looks like a sign-in cookie could travel unprotected.",
+    "it": "Un cookie che sembra di accesso potrebbe viaggiare senza protezione."
   },
   "PM-IAM-03": {
-    "en": "A password typed on this page travels unprotected.",
-    "it": "Una password scritta in questa pagina viaggia senza protezione."
+    "en": "This page asks for a password over an unprotected connection.",
+    "it": "Questa pagina chiede una password su una connessione non protetta."
   },
   "PM-IAM-04": {
     "en": "Passwords are sent to another domain, which may belong to another company.",
@@ -88,12 +88,16 @@
     "it": "Il sito non chiede ai browser di usare sempre la connessione protetta."
   },
   "PM-SEC-02": {
-    "en": "The site leaves it to the browser how much other companies learn about the page being read.",
-    "it": "Il sito lascia al browser la scelta di quanto dire alle altre aziende sulla pagina che si stava leggendo."
+    "en": "The site does not limit how much other companies learn about the page being read.",
+    "it": "Il sito non limita quanto le altre aziende vengono a sapere della pagina che si stava leggendo."
   },
   "PM-SEC-03": {
     "en": "A safety net is missing: the browser would not stop an unwanted script from sending data elsewhere.",
     "it": "Manca una rete di sicurezza: il browser non impedirebbe a uno script indesiderato di inviare dati altrove."
+  },
+  "PM-SEC-04": {
+    "en": "The connection is not protected: what people read and type on the site can be seen along the way.",
+    "it": "La connessione non è protetta: ciò che si legge e si scrive sul sito può essere visto lungo il percorso."
   },
   "PM-STO-01": {
     "en": "A tracking identifier is saved on the visitor's device before any choice.",
@@ -104,12 +108,12 @@
     "it": "Qualcosa viene salvato sul dispositivo di chi visita e da fuori non se ne capisce lo scopo. Va controllato e documentato."
   },
   "PM-TRF-01": {
-    "en": "As soon as the page opens, visitors' data reaches a company outside the European Economic Area.",
-    "it": "Appena si apre la pagina, dati di chi visita arrivano a un'azienda fuori dallo Spazio Economico Europeo."
+    "en": "As soon as the page opens, visitors' data may reach a company outside the European Economic Area.",
+    "it": "Appena si apre la pagina, dati di chi visita possono arrivare a un'azienda fuori dallo Spazio Economico Europeo."
   },
   "PM-TRF-02": {
-    "en": "A company outside the European Economic Area helps deliver your pages. No consent is needed, but it belongs in the privacy notice.",
-    "it": "Un'azienda fuori dallo Spazio Economico Europeo aiuta a far arrivare le tue pagine. Non serve il consenso, ma va indicata nell'informativa."
+    "en": "A company outside the European Economic Area receives visitors' data. It belongs in the privacy notice.",
+    "it": "Un'azienda fuori dallo Spazio Economico Europeo riceve dati di chi visita. Va indicata nell'informativa."
   },
   "PM-TRF-03": {
     "en": "As soon as the page opens, visitors' data reaches a company whose country is not known. It should be established and declared.",

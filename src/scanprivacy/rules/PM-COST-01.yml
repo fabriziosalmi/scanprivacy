@@ -7,14 +7,13 @@
 # describe the fact the rule claims to have found?
 id: PM-COST-01
 severity: info
-confidence: certain
+confidence: probable
 subject: site
 tags:
 - cost
 - tls
 references:
-- it:const:97
-- it:law-241:1
+- it:agid:economy
 condition:
   tls_classification: commercial
 remediation:

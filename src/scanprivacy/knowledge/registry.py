@@ -75,6 +75,8 @@ class Vendor:
     afternoon and leaves the finding open forever. A finding that can never be
     closed teaches people to ignore findings, so the report states the
     constraint and gives a fix that can actually be performed."""
+    address_patterns: tuple[str, ...] = ()
+    """Regexes on `host/path`, for a host that serves more than one product."""
 
     @property
     def extra_eea(self) -> bool:
@@ -134,6 +136,7 @@ def _vendor_from_dict(v: dict[str, Any]) -> Vendor:
         hosts=tuple(h.lower() for h in v.get("hosts", []) or []),
         host_suffixes=tuple(s.lower() for s in v.get("host_suffixes", []) or []),
         response_headers_fixed=bool(v.get("response_headers_fixed", False)),
+        address_patterns=tuple(v.get("address_patterns", []) or []),
     )
 
 
@@ -173,6 +176,11 @@ def _aliases() -> dict[str, frozenset[str]]:
             for alias in (body or {}).get("aliases", []) or []:
                 merged.setdefault(vendor_id, set()).add(str(alias).lower())
     return {k: frozenset(v) for k, v in merged.items()}
+
+
+@lru_cache(maxsize=1)
+def _by_path() -> tuple[tuple[re.Pattern[str], Vendor], ...]:
+    return tuple((re.compile(p, re.I), v) for v in _kb()[0] for p in v.address_patterns)
 
 
 @lru_cache(maxsize=1)
@@ -225,7 +233,9 @@ def mapping_for(rule_id: str) -> Mapping:
 
 
 def registered_domain(host: str) -> str:
-    ext = tldextract.extract(host)
+    """The domain one owner controls. Platforms that give each customer a name of their own
+    (`a.github.io`, `b.netlify.app`) are on the public suffix list: two tenants are two sites."""
+    ext = tldextract.extract(host, include_psl_private_domains=True)
     domain = (
         ext.top_domain_under_public_suffix
         if hasattr(ext, "top_domain_under_public_suffix")
@@ -238,8 +248,14 @@ def is_first_party(host: str, site_host: str) -> bool:
     return registered_domain(host) == registered_domain(site_host)
 
 
-def lookup(host: str) -> Vendor | None:
+def lookup(host: str, path: str = "") -> Vendor | None:
+    """One host can serve several products: `www.google.com` is Maps under `/maps` and reCAPTCHA under
+    `/recaptcha`. A path prefix, when the catalogue has one that matches, decides."""
     host = host.lower().split(":")[0].strip(".")
+    if path:
+        for pattern, vendor in _by_path():
+            if pattern.match(host + path):
+                return vendor
     _, by_host, by_suffix, _ = _kb()
     if host in by_host:
         return by_host[host]
@@ -308,8 +324,8 @@ def unknown_vendor(host: str) -> Vendor:
     )
 
 
-def vendor_for(host: str) -> Vendor:
-    return lookup(host) or unknown_vendor(host)
+def vendor_for(host: str, path: str = "") -> Vendor:
+    return lookup(host, path) or unknown_vendor(host)
 
 
 def _jurisdiction_from_tld(host: str) -> str | None:

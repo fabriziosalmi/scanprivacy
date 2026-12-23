@@ -121,9 +121,10 @@ report:
   subtitle_observed: "Osservazione passiva della pagina pubblica · {timestamp} UTC"
   subtitle_url: "Pagina osservata"
   subtitle_scan: "Riferimento scansione"
-  verdict_conformant: conforme sui punti osservati
-  verdict_not_conformant: non conforme sui punti osservati
+  verdict_conformant: nessun rilievo critico o alto sui punti osservati
+  verdict_not_conformant: rilievi critici o alti sui punti osservati
   verdict_inconclusive: non concludente
+  country_unknown: un Paese non determinato
   footer: "scanprivacy · verifica passiva · non costituisce parere legale"
 
   stability:
@@ -278,9 +279,13 @@ report:
       il report all'osservazione allegata; non è stabile fra esecuzioni, perché
       i siti cambiano, ed è esattamente ciò che consente di dimostrare che sono
       cambiati.
-    quick_wins: >
-      <strong>{n} interventi a impegno basso su rilievi di gravità alta o
-      critica.</strong> Sono i primi da fare: {ids}.
+    quick_wins:
+      one: >
+        <strong>1 intervento a impegno basso su un rilievo di gravità alta o
+        critica.</strong> È il primo da fare: {ids}.
+      other: >
+        <strong>{n} interventi a impegno basso su rilievi di gravità alta o
+        critica.</strong> Sono i primi da fare: {ids}.
     truncated_requests: >
       Mostrate {shown} richieste su {total}; l'elenco completo, con gli URL per
       esteso, è nel JSON allegato.
@@ -292,13 +297,23 @@ report:
     unusable_document: raggiungibile ma non riconoscibile come documento «{kind}»
 
   summary:
-    third_parties: >
-      Al caricamento della pagina, senza alcuna interazione dell'utente, il sito
-      ha contattato <strong>{n} soggetti terzi</strong>
-    third_parties_transfers: ", di cui {n} trattano dati fuori dallo Spazio Economico Europeo"
-    third_parties_transfers_all: ", tutti con trattamento fuori dallo Spazio Economico Europeo"
+    third_parties:
+      one: >
+        Al caricamento della pagina, senza alcuna interazione dell'utente, il sito
+        ha contattato <strong>1 soggetto terzo</strong>
+      other: >
+        Al caricamento della pagina, senza alcuna interazione dell'utente, il sito
+        ha contattato <strong>{n} soggetti terzi</strong>
+    third_parties_transfers:
+      one: ", di cui 1 tratta dati fuori dallo Spazio Economico Europeo"
+      other: ", di cui {n} trattano dati fuori dallo Spazio Economico Europeo"
+    third_parties_transfers_all:
+      one: ", con trattamento fuori dallo Spazio Economico Europeo"
+      other: ", tutti con trattamento fuori dallo Spazio Economico Europeo"
     third_parties_undetermined: "; per {n} il Paese non è determinabile"
-    third_parties_undeclared: "; <strong>{n} non risultano nominati</strong> nei documenti legali pubblicati"
+    third_parties_undeclared:
+      one: "; <strong>1 non risulta nominato</strong> nei documenti legali pubblicati"
+      other: "; <strong>{n} non risultano nominati</strong> nei documenti legali pubblicati"
     third_parties_none: >
       Al caricamento della pagina non è stata osservata alcuna richiesta verso
       soggetti terzi: il sito si serve solo del proprio dominio.
@@ -314,14 +329,30 @@ report:
       one: ", di cui 1 riconducibile a tracciamento"
       other: ", di cui {n} riconducibili a tracciamento"
     storage_none: Nessun cookie e nessuna scrittura sul terminale alla prima visita.
-    consent_missing: >
-      {n} dei servizi osservati richiedono il consenso preventivo, ma nella
-      pagina non è stato rilevato alcun meccanismo per raccoglierlo.
+    consent_missing:
+      one: >
+        1 dei servizi osservati richiede il consenso preventivo, ma nella
+        pagina non è stato rilevato alcun meccanismo per raccoglierlo.
+      other: >
+        {n} dei servizi osservati richiedono il consenso preventivo, ma nella
+        pagina non è stato rilevato alcun meccanismo per raccoglierlo.
     consent_present: "È presente un meccanismo di consenso ({names})."
-    verdict: >
-      L'esito complessivo è <strong>{grade}</strong>: {total} rilievi, di cui
-      {critical} critici e {high} alti
-    verdict_quick: "; {n} si chiudono con un intervento a impegno basso"
+    verdict:
+      one: >
+        L'esito complessivo è <strong>{grade}</strong>: 1 rilievo, di cui
+        {critical} e {high}
+      other: >
+        L'esito complessivo è <strong>{grade}</strong>: {n} rilievi, di cui
+        {critical} e {high}
+    verdict_quick:
+      one: "; 1 si chiude con un intervento a impegno basso"
+      other: "; {n} si chiudono con un intervento a impegno basso"
+    critical:
+      one: 1 critico
+      other: "{n} critici"
+    high:
+      one: 1 alto
+      other: "{n} alti"
 
   posture_label:
     method: Metodo
@@ -343,7 +374,7 @@ report:
     consent: >
       nessuna scelta espressa: si osserva ciò che il sito fa a un visitatore che
       non ha ancora deciso
-    extra_requests: solo i documenti legali collegati dalla pagina, uno per tipo
+    extra_requests: "solo i documenti legali collegati dalla pagina, uno per tipo e, se non ce n'è di collegati, alcuni indirizzi convenzionali"
     intrusive_tests: nessuno (nessun fuzzing, nessuna enumerazione, nessun accesso ad aree riservate)
     robots: rispettato per ogni URL richiesto dal motore
     user_agent: "{ua}"
@@ -372,7 +403,7 @@ report:
       Non è stato espresso alcun consenso, quindi non è verificato il
       comportamento successivo all'accettazione. Il riconoscimento degli
       elementi dell'art. 13 è testuale: una formula inconsueta può sfuggire, per
-      questo i rilievi documentali hanno confidenza «indiziaria». La mappatura
+      questo i rilievi sui documenti hanno confidenza «indiziaria». La mappatura
       verso ISO, NIS2 e SOC 2 orienta il lavoro e non attesta conformità a quegli
       schemi.
     disclaimer: >
@@ -496,7 +527,7 @@ evidence:
   method: Metodo
   fields: Campi
   privacy_checkbox: Casella privacy presente
-  missing_elements: Elementi mancanti
+  missing_elements: Elementi non riconosciuti
   conditional_elements: Elementi dovuti solo in certi casi
   document: Documento
   consent_required_vendors: Servizi che richiedono consenso
@@ -556,7 +587,7 @@ record:
 
 verdict:
   conformant_note: Nessun rilievo di gravità critica o alta sulla pagina osservata.
-  not_conformant_note: Presenti rilievi che richiedono intervento prima di considerare il sito conforme.
+  not_conformant_note: "Sono presenti rilievi critici o alti da affrontare. Chiuderli non basta, da solo, ad attestare la conformità."
   inconclusive_note: "Il sito non è stato caricato: l'esito non è un esito favorevole."
   inconclusive_blocking: osservazione non riuscita; nessun rilievo può essere escluso
   http_error_note: "Il sito ha risposto con una pagina di errore, non con il proprio contenuto: l'esito non è un esito favorevole né sfavorevole."
@@ -564,7 +595,7 @@ verdict:
   notice_unread_blocking: "l'informativa collegata non è stata letta; i rilievi seguenti possono essere incompleti"
   rule_error_note: "Alcune regole non hanno potuto essere valutate: l'esito non è un esito favorevole."
   rule_error_blocking: "una regola non ha potuto essere valutata; i rilievi seguenti possono essere incompleti"
-  robots_skip: il robots.txt del sito non consente allo user agent dichiarato di leggere questo URL
+  robots_skip: il robots.txt del sito non consente allo user agent dichiarato di leggere questo URL, oppure risponde con un errore del server e l'autorizzazione non è verificabile
 
 cli:
   scan_summary: "{url} -> {grade} ({n} rilievi)"
@@ -614,9 +645,9 @@ remediation:
       steps:
         - Stabilire a cosa serve davvero {product} e se uno strumento più leggero copre la stessa esigenza.
         - Adottare una delle alternative indicate, self-hosted o con trattamento nel SEE.
-        - Se {product} deve restare, caricarlo solo dopo consenso esplicito e dichiarare il trasferimento in informativa.
+        - Se {product} deve restare, caricarlo solo dopo consenso preventivo e dichiarare il trasferimento in informativa.
     remove_or_consent_gate:
-      summary: Rimuovere {product}, oppure caricarlo solo dopo consenso esplicito.
+      summary: Rimuovere {product}, oppure caricarlo solo dopo consenso preventivo.
       steps:
         - >
           Stabilire se {product} risponde ancora a una finalità attiva; se non è
@@ -649,10 +680,10 @@ remediation:
         - Verificare in finestra pulita che nessuna richiesta a terzi parta prima della scelta.
         - "Dichiarare {vendor} in informativa: tratta la prova del consenso."
     session_replay:
-      summary: "Registrazione della sessione: consenso esplicito preventivo, oppure rimozione."
+      summary: "Registrazione della sessione: consenso preventivo, oppure rimozione."
       steps:
         - Rimuovere {product} se le registrazioni non sono usate per una finalità definita.
-        - "Se resta: consenso esplicito preventivo, mascheramento automatico dei campi, periodo di conservazione dichiarato."
+        - "Se resta: consenso preventivo, mascheramento automatico dei campi, periodo di conservazione dichiarato."
         - Dichiarare {vendor} in informativa, indicando cosa contiene una registrazione.
     identify_unknown:
       summary: Identificare cosa sia {product}, decidere se serve e dichiararlo se resta.
@@ -828,7 +859,7 @@ documents:
     not_recognisable: pagina raggiungibile ma non riconoscibile come documento «{kind}»
     not_a_page: "collegato, ma è un file ({type}) che questo motore non legge"
     language: collegato, ma in una lingua che questo motore non sa leggere
-    robots: collegato, ma il robots.txt del sito chiede di non aprirlo
+    robots: collegato, ma il robots.txt del sito non consente di aprirlo
     timeout: collegato, ma non ha risposto in tempo
 
 cookie_policy:
@@ -870,6 +901,7 @@ page_choice:
   deep: "pagina profonda: gli articoli portano incorporazioni che una landing non mostra"
   navigation: navigazione principale
   robots_skip: "non visitata: esclusa da robots.txt"
+  left_site: "non considerata: l'indirizzo porta a un altro sito, che richiede una scansione separata"
   other_host: >
     non visitato: stessa organizzazione, sito diverso. Un deployment
     separato richiede una scansione separata: i rilievi che ne derivano,
@@ -961,7 +993,9 @@ consent_pass:
 
 fleet:
   footer: "scanprivacy · verifica del parco siti · non costituisce parere legale"
-  quick_wins: "{n} rilievi nel parco siti sono interventi a impegno basso su rilievi gravi."
+  quick_wins:
+    one: "1 rilievo nel parco siti è un intervento a impegno basso su un problema grave."
+    other: "{n} rilievi nel parco siti sono interventi a impegno basso su problemi gravi."
   posture:
     courtesy: >
       ogni obiettivo condivide un solo budget di cortesia per host: decine di siti

@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import logging
 import re
+from urllib.parse import urlsplit
 from typing import Any, Callable
 
 from ..core.enums import DataClass, TransferScope
@@ -30,10 +31,10 @@ REGISTRY: dict[str, Predicate] = {}
 # tracking classifier, and for the same reason: the flag that matters is on the
 # cookie, whatever set it.
 SESSION_COOKIE = re.compile(
-    r"^(PHPSESSID|JSESSIONID|ASP\.NET_SessionId|ASPSESSIONID|CFID|CFTOKEN|"
-    r"laravel_session|connect\.sid|express:sess|_session_id|sessionid|session_id|"
-    r"sid|SSESS[0-9a-f]+|wordpress_logged_in_|symfony|rack\.session|JSESSION|"
-    r"SESS[0-9a-f]{16,})",
+    r"^(PHPSESSID|JSESSIONID\w*|ASP\.NET_SessionId|ASPSESSIONID\w*|CFID|CFTOKEN|"
+    r"laravel_session|connect\.sid|express:sess(\.sig)?|_session_id|sessionid|session_id|"
+    r"sid|SSESS[0-9a-f]+|wordpress_logged_in_\w+|symfony|rack\.session|"
+    r"SESS[0-9a-f]{16,})$",
     re.I,
 )
 
@@ -79,6 +80,22 @@ def _extra_eea(ctx: Context, s: Subject, arg: Any) -> bool:
 def _transfer_undetermined(ctx: Context, s: Subject, arg: Any) -> bool:
     fact: VendorFact = s.payload
     return (fact.transfer is TransferScope.UNDETERMINED) is bool(arg)
+
+
+_ADEQUATE_BASES = frozenset({"dpf", "dpf_scc", "adequacy"})
+
+
+@predicate("vendor_transfer_to_review")
+def _transfer_to_review(ctx: Context, s: Subject, arg: Any) -> bool:
+    """False for a technical provider, for a country with an adequacy decision, and for a recipient the
+    notice names whose basis for the transfer is on record: those are facts to keep, not to fix."""
+    fact: VendorFact = s.payload
+    settled = (
+        fact.vendor.consent_class.value == "technical"
+        or fact.transfer is TransferScope.ADEQUACY
+        or (fact.declared and fact.vendor.transfer_basis in _ADEQUATE_BASES)
+    )
+    return (not settled) is bool(arg)
 
 
 @predicate("vendor_category_any")
@@ -180,6 +197,20 @@ def _form_third_party(ctx: Context, s: Subject, arg: Any) -> bool:
     return (not is_first_party(form.action_host, ctx.site_host)) is bool(arg)
 
 
+_NOT_ENTERED = frozenset({"hidden", "submit", "button", "image", "reset"})
+_SEARCH_FIELD = re.compile(r"^(q|s|k|query|search\w*|keywords?|cerca|ricerca|term)$", re.I)
+
+
+@predicate("form_collects_data")
+def _form_collects_data(ctx: Context, s: Subject, arg: Any) -> bool:
+    """The visitor enters something other than a search. A donate button sends only what the site wrote
+    in it, and a search box collects a query."""
+    entered = [f.partition(":") for f in s.payload.fields]
+    entered = [(kind, name) for kind, _, name in entered if kind not in _NOT_ENTERED]
+    only_search = len(entered) == 1 and (entered[0][0] == "search" or _SEARCH_FIELD.match(entered[0][1]))
+    return (bool(entered) and not only_search) is bool(arg)
+
+
 @predicate("form_privacy_checkbox")
 def _form_checkbox(ctx: Context, s: Subject, arg: Any) -> bool:
     return s.payload.has_privacy_checkbox is bool(arg)
@@ -201,9 +232,17 @@ def _form_page_not_https(ctx: Context, s: Subject, arg: Any) -> bool:
 def _framing_protection_absent(ctx: Context, s: Subject, arg: Any) -> bool:
     """No X-Frame-Options and no CSP frame-ancestors: the page can be framed,
     which is how a credential form gets clickjacked."""
-    xfo = ctx.header("x-frame-options")
-    csp = ctx.header("content-security-policy") or ""
-    protected = bool(xfo) or "frame-ancestors" in csp.lower()
+    page_url = getattr(s.payload, "page_url", "")
+    # the headers of the page that holds the form, which may not be the entry page
+    page = next((p for p in ctx.observed_pages if page_url and p.final_url == page_url), ctx.obs)
+    ancestors = re.findall(r"(?:^|[;,])\s*frame-ancestors([^;,]*)", page.response_headers.get("content-security-policy", ""), re.I)
+    if ancestors:
+        # browsers ignore X-Frame-Options when the directive is there, and `*` or a bare scheme lets anyone in
+        protected = any(not re.search(r"(?:^|\s)(?:\*|https?:|https?://\*)(?=\s|$)", a, re.I) for a in ancestors)
+    else:
+        xfo = page.response_headers.get("x-frame-options", "")
+        # ALLOW-FROM and anything else is ignored by current browsers
+        protected = bool(re.search(r"\b(?:deny|sameorigin)\b", xfo, re.I))
     return (not protected) is bool(arg)
 
 
@@ -225,6 +264,11 @@ def _privacy_present(ctx: Context, s: Subject, arg: Any) -> bool:
 def _missing_document(ctx: Context, s: Subject, arg: Any) -> bool:
     # linked and unreadable is a limit of this engine, not an absence
     return not ctx.has_document(str(arg)) and not ctx.unread(str(arg))
+
+
+@predicate("document_unread")
+def _document_unread(ctx: Context, s: Subject, arg: Any) -> bool:
+    return ctx.unread(str(arg["kind"])) is bool(arg["is"])
 
 
 @predicate("document_link_absent")
@@ -254,12 +298,35 @@ def _header_missing(ctx: Context, s: Subject, arg: Any) -> bool:
     return ctx.header(str(arg)) is None
 
 
+@predicate("hsts_not_in_force")
+def _hsts_not_in_force(ctx: Context, s: Subject, arg: Any) -> bool:
+    """No header, or one that enforces nothing: `max-age=0` tells the browser to forget the site."""
+    value = (ctx.header("strict-transport-security") or "").split("\n")[0]
+    age = re.search(r"(?:^|;)\s*max-age\s*=\s*\"?(\d+)", value, re.I)
+    return (age is None or int(age.group(1)) == 0) is bool(arg)
+
+
+@predicate("page_not_https")
+def _page_not_https(ctx: Context, s: Subject, arg: Any) -> bool:
+    """The page was delivered over plain HTTP. A loopback address never crosses a network."""
+    parts = urlsplit(ctx.obs.final_url or "")
+    host = (parts.hostname or "").lower()
+    local = host == "localhost" or host.endswith(".localhost") or host == "::1" or host.startswith("127.")
+    return (parts.scheme == "http" and not local) is bool(arg)
+
+
 @predicate("header_regex_not_matching")
 def _header_regex_not_matching(ctx: Context, s: Subject, arg: Any) -> bool:
     value = ctx.header(str(arg["name"]))
     if value is None:
         return True
     return not re.search(arg["regex"], value, re.I)
+
+
+_REFERRER_POLICIES = frozenset(
+    "no-referrer no-referrer-when-downgrade origin origin-when-cross-origin same-origin strict-origin "
+    "strict-origin-when-cross-origin unsafe-url".split()
+)
 
 
 @predicate("csp_absent")
@@ -272,10 +339,11 @@ def _csp_absent(ctx: Context, s: Subject, arg: Any) -> bool:
 @predicate("referrer_policy_permissive")
 def _referrer_policy_permissive(ctx: Context, s: Subject, arg: Any) -> bool:
     policy, _ = ctx.effective_referrer_policy()
-    if policy is None:
-        return bool(arg)
-    restrictive = re.search(r"no-referrer|same-origin|strict-origin", policy, re.I)
-    return (not restrictive) is bool(arg)
+    # A list is a fallback chain: the last value a browser knows is the one in force. Only two of the
+    # eight send the full address of the page to another site.
+    known = [v for v in re.split(r"[\s,]+", (policy or "").lower()) if v in _REFERRER_POLICIES]
+    permissive = not known or known[-1] in ("unsafe-url", "no-referrer-when-downgrade")
+    return permissive is bool(arg)
 
 
 @predicate("tls_classification")
@@ -325,7 +393,9 @@ def _ai_disclosure_absent(ctx: Context, s: Subject, arg: Any) -> bool:
         return False  # the notice may well say it: it was not read
     doc = ctx.docs_by_kind.get("privacy")
     if doc and doc.ok and re.search(
-        r"\bintelligenza\s+artificiale\b|\bartificial\s+intelligence\b|\bai\b|\bllm\b|chatbot",
+        # `AI` and `IA` in capitals only: "ai" is an Italian preposition, and "AI SENSI" is a heading
+        r"\bintelligenza\s+artificiale\b|\bartificial\s+intelligence\b|(?-i:\b(?:AI|IA)\b(?!\s+[A-Z]{2}))|"
+        r"\bllm\b|chatbot|assistente\s+(?:virtuale|automatico)|(?:virtual|automated)\s+assistant",
         doc.text,
         re.I,
     ):

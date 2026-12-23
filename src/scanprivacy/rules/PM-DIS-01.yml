@@ -6,8 +6,8 @@
 # A reviewer of this file is checking one thing only: does the condition
 # describe the fact the rule claims to have found?
 id: PM-DIS-01
-severity: high
-confidence: certain
+severity: medium
+confidence: probable
 subject: vendor
 tags:
 - notice
@@ -23,6 +23,7 @@ condition:
   vendor_via_embed: false
   vendor_declared: false
   privacy_document_present: true
+  document_unread: {kind: cookie, is: false}
 remediation:
   source: rule
   effort: low

@@ -7,7 +7,7 @@
 # interacts with the consent mechanism. It never fires in a passive scan.
 id: PM-REJ-01
 severity: critical
-confidence: certain
+confidence: probable
 subject: vendor
 tags:
 - consent
@@ -27,6 +27,7 @@ condition:
   vendor_via_embed: false
   vendor_consent_class_any:
   - required
+  vendor_storage_access: true
   vendor_resource_type_any:
   - script
   - xhr

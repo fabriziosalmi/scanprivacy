@@ -92,7 +92,7 @@ rules:
     controls:
       gdpr: [gdpr:7.1, gdpr:25]
       eprivacy: [eprivacy:5.3, it:privacy-code:122]
-      iso_27701: [iso27701:7.2.3, iso27701:7.3.5]
+      iso_27701: [iso27701:7.2.3, iso27701:7.3.4]
       soc2: [soc2:P3.1, soc2:P3.2]
 
   PM-COK-01:
@@ -197,7 +197,7 @@ rules:
     controls:
       gdpr: [gdpr:5.1.c, gdpr:32]
       nis2: [nis2:21.2.e]
-      iso_27001: [iso27001:A.8.9, iso27001:A.8.23]
+      iso_27001: [iso27001:A.8.9, iso27001:A.8.26]
 
   PM-SEC-03:
     owner: security
@@ -206,8 +206,19 @@ rules:
     controls:
       gdpr: [gdpr:25, gdpr:32]
       nis2: [nis2:21.2.e, nis2:21.2.d]
-      iso_27001: [iso27001:A.8.23, iso27001:A.8.26, iso27001:A.8.28]
+      iso_27001: [iso27001:A.8.26, iso27001:A.8.28]
       soc2: [soc2:CC6.6, soc2:CC7.1]
+
+  PM-SEC-04:
+    owner: sysops
+    secondary_owners: [security, dpo]
+    domains: [infrastructure, tls]
+    controls:
+      gdpr: [gdpr:32]
+      nis2: [nis2:21.2.h]
+      iso_27001: [iso27001:A.8.24]
+      soc2: [soc2:CC6.7]
+      agid: [it:agid:comms-protection]
 
   PM-FRM-01:
     owner: cto
@@ -287,7 +298,7 @@ rules:
     controls:
       gdpr: [gdpr:7, gdpr:7.1, gdpr:6.1.a]
       eprivacy: [eprivacy:5.3, it:privacy-code:122]
-      iso_27701: [iso27701:7.2.3, iso27701:7.3.5]
+      iso_27701: [iso27701:7.2.3, iso27701:7.3.4]
       soc2: [soc2:P3.1]
 
   PM-REJ-02:
@@ -331,4 +342,4 @@ rules:
     domains: [infrastructure, tls, cost]
     controls:
       iso_27001: [iso27001:A.8.24, iso27001:A.5.23]
-      agid: [it:agid:economy, it:const:97, it:law-241:1]
+      agid: [it:agid:economy]

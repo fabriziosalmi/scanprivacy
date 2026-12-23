@@ -16,7 +16,7 @@ references:
 - gdpr:32
 - it:agid:comms-protection
 condition:
-  header_missing: strict-transport-security
+  hsts_not_in_force: true
 remediation:
   source: rule
   effort: low
