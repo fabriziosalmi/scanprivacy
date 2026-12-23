@@ -437,7 +437,8 @@ detectors do not cover, a robots.txt that forbids it) and nothing worse was foun
 pass, if no refusal actually happened: a pass that found no consent mechanism,
 or could not use the one it found, has not observed what survives a refusal,
 and zero findings there means "never asked" rather than "clean". `scanprivacy scan` exits `1`
-when the verdict is not conformant, so it works as a CI gate.
+when the verdict is not conformant, so it works as a CI gate. An
+`INCONCLUSIVE` outcome fails every `--fail-on` threshold except `never`.
 
 ## Development
 

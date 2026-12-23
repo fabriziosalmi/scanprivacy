@@ -18,6 +18,7 @@ from enum import StrEnum
 from typing import Any
 from urllib.parse import urlsplit
 
+from ..core.enums import Grade
 from ..core.models import Finding, RemediationRef, ScanResult, VerificationStep
 from ..i18n.escaping import Trusted
 from ..i18n.translator import Translator
@@ -280,6 +281,9 @@ class RenderedScan:
     started_at: str = ""
     grade: str = ""
     conformant: bool = False
+    verdict_phrase: str = ""
+    """What the grade says in words. Three answers, not two: an outcome that settles nothing was
+    printed as "not conformant"."""
     verdict_note: str = ""
     counts_by_severity: list[tuple[str, int]] = field(default_factory=list)
     counts_by_priority: list[tuple[str, int]] = field(default_factory=list)
@@ -554,6 +558,11 @@ def render_scan(result: ScanResult, t: Translator) -> RenderedScan:
         started_at=result.started_at,
         grade=verdict.grade.value if verdict else "?",
         conformant=bool(verdict and verdict.conformant),
+        verdict_phrase=t.t(
+            "report.verdict_inconclusive"
+            if verdict is None or verdict.grade is Grade.INCONCLUSIVE
+            else "report.verdict_conformant" if verdict.conformant else "report.verdict_not_conformant"
+        ),
         verdict_note=t.t(verdict.note_key) if verdict and verdict.note_key else "",
         counts_by_severity=[
             (t.label(s, "Severity"), counts.get(s, 0)) for s in _SEVERITY_ORDER

@@ -18,6 +18,7 @@ from pathlib import Path
 from . import __version__
 from .analyze.engine import load_rules
 from .config import DEFAULTS
+from .core.enums import Grade
 from .i18n.translator import DEFAULT_LOCALE, Translator, available_locales
 from .report.markdown import render
 from .scanner import refusal_scan, scan
@@ -147,6 +148,8 @@ def _gate(result, fail_on: str) -> int:
         return 1
     if fail_on == "never":
         return 0
+    if result.verdict.grade is Grade.INCONCLUSIVE:
+        return 1  # nothing found because nothing was seen is not a pass, at any threshold
     if fail_on == "any-finding":
         return 1 if result.findings else 0
     if fail_on == "not-conformant":

@@ -123,6 +123,7 @@ report:
   subtitle_scan: "Riferimento scansione"
   verdict_conformant: conforme sui punti osservati
   verdict_not_conformant: non conforme sui punti osservati
+  verdict_inconclusive: non concludente
   footer: "scanprivacy · verifica passiva · non costituisce parere legale"
 
   stability:

@@ -123,6 +123,7 @@ report:
   subtitle_scan: "Scan reference"
   verdict_conformant: conformant on the points observed
   verdict_not_conformant: not conformant on the points observed
+  verdict_inconclusive: inconclusive
   footer: "scanprivacy · passive assessment · not legal advice"
 
   stability:

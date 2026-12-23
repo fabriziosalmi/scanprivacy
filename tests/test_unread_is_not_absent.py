@@ -22,6 +22,8 @@ from scanprivacy.core.enums import Grade
 from scanprivacy.observe.browser import Observation
 from scanprivacy.observe.discover import FALLBACK_WHY, is_foreign_notice, looks_like
 from scanprivacy.observe.docs import DocumentEvidence, doc_to_dict
+from scanprivacy.report.markdown import render
+from scanprivacy.report.pdf import render_html
 from scanprivacy.scanner import _grade_evaluated, scan
 
 FILLER = "<p>testo di prova</p>" * 30
@@ -83,6 +85,9 @@ def test_an_error_page_is_not_assessed_as_the_site(status):
     assert result.verdict.grade is Grade.INCONCLUSIVE and not result.findings
     assert result.verdict.note_key == "verdict.http_error_note"
     assert result.observation["browser"]["status"] == status, "the evidence keeps what was answered"
+    for locale, denied, said in (("it", "non conforme", "non concludente"), ("en", "not conformant", "inconclusive")):
+        for report in (render(result, locale), render_html(result, locale)):
+            assert denied not in report and said in report
 
 
 @pytest.mark.parametrize(

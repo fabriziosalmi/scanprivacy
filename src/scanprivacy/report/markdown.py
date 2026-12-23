@@ -28,10 +28,7 @@ def render(result: ScanResult, locale: str = DEFAULT_LOCALE, include_graph: bool
         add(f"{t.t('consent_pass.posture.method_refusal')}  ")
     else:
         add(f"{t.t('report.subtitle_observed', timestamp=scan.started_at[:19].replace('T', ' '))}  ")
-    verdict_text = (
-        t.t("report.verdict_conformant") if scan.conformant else t.t("report.verdict_not_conformant")
-    )
-    add(f"**{scan.grade}**: {verdict_text}  ")
+    add(f"**{scan.grade}**: {scan.verdict_phrase}  ")
     add(f"{scan.verdict_note}")
     add("")
 

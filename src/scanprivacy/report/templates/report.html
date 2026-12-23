@@ -28,7 +28,7 @@
   <div class="esito {{ scan.grade }}">
     <div class="grado">{{ scan.grade }}</div>
     <div class="verdetto">
-      <p class="frase">{{ t.t('report.verdict_conformant') if scan.conformant else t.t('report.verdict_not_conformant') }}</p>
+      <p class="frase">{{ scan.verdict_phrase }}</p>
       <p class="nota-esito">{{ scan.verdict_note }}</p>
     </div>
   </div>
