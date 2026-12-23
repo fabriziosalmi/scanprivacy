@@ -6,7 +6,7 @@
 # A reviewer of this file is checking one thing only: does the condition
 # describe the fact the rule claims to have found?
 id: PM-SEC-02
-severity: medium
+severity: low
 confidence: certain
 subject: site
 tags:

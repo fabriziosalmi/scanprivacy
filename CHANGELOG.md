@@ -4,6 +4,19 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 
 ## [Unreleased]
 
+## [0.1.10]
+
+What the engine could not see is no longer reported as something the site lacks.
+
+- **Behaviour change:** a site that answers with an error page (a firewall's 403, a 500) is INCONCLUSIVE. The error page was assessed as if it were the site, and graded F for having no privacy notice. In the refusal pass, a page that does not load after the refusal is INCONCLUSIVE too; it could be graded A.
+- **Behaviour change:** a privacy notice the site links and the engine cannot read (a PDF or another file, a language the detectors do not cover, a robots.txt that forbids it, a 401, 403, 429 or 5xx, a timeout) is no longer reported as missing by `PM-DOC-01`, nor taken by other rules as saying nothing. The report states why it was not read. If nothing critical or high was found the grade is INCONCLUSIVE, since an unread notice cannot be called conformant. A notice that is not linked, or whose link answers 404, is reported as before.
+- A notice written into the page by a script, and one kept in a section of the home page (`#privacy`), are read.
+- A denial no longer reaches past its own clause: "we do not sell data, we use Google Analytics" declares Google Analytics.
+- Adobe Fonts is in the catalogue. For a service the catalogue does not know, a notice that writes one of its addresses names the recipient: `PM-DIS-01` required every address observed under that domain. An address the notice denies, or one of another customer of a shared platform, is still not declared.
+- Art. 13: plain wordings of small sites are read as stating the controller, the rights, the purposes, the retention period and the right to complain ("il titolare è Mario Rossi", "i tuoi diritti", "artt. 15-22", "userò il tuo indirizzo solo per risponderti", "conservo i messaggi per 12 mesi"). No new false positive on the 17 corpus documents that could be fetched again.
+- `PM-SEC-02` is low instead of medium, and no longer says that without a policy every request carries the full address of the page: current browsers send the domain only.
+- API: addresses in 100.64.0.0/10 (carrier-grade NAT, overlay networks, the metadata service of one cloud) and 168.63.129.16 are refused like the other internal ones. A key with characters outside ASCII is answered 401 instead of 500.
+
 ## [0.1.9]
 
 - **Behaviour change:** a third party the catalogue does not know, on a generic domain such as `.com`, is no longer reported as a transfer outside the EEA (`PM-TRF-01`, high, "established in unknown"). Its country is reported as not determined, by the new `PM-TRF-03` (medium), which asks for it to be established. Umami, whose country the catalogue does not hold, is treated the same way. Grades that rested only on that finding improve.

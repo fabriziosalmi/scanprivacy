@@ -431,7 +431,9 @@ used.
 ## Verdict (fail-closed)
 
 `F` with any critical finding, `D` with any high, `C` medium, `B` low, `A`
-clean; `INCONCLUSIVE` if the site could not be loaded, and, in the refusal
+clean; `INCONCLUSIVE` if the site could not be loaded or answered with an error
+page, if it links a privacy notice that could not be read (a PDF, a language the
+detectors do not cover, a robots.txt that forbids it) and nothing worse was found, and, in the refusal
 pass, if no refusal actually happened: a pass that found no consent mechanism,
 or could not use the one it found, has not observed what survives a refusal,
 and zero findings there means "never asked" rather than "clean". `scanprivacy scan` exits `1`

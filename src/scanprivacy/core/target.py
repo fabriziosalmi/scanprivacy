@@ -47,6 +47,11 @@ PORTS_NOT_OBSERVED = frozenset(
 )
 
 
+# Addresses that are public by registration and answer only inside a cloud: Azure's
+# virtual machines reach the platform's own agent here.
+_CLOUD_INTERNAL = frozenset({ipaddress.ip_address("168.63.129.16")})
+
+
 @dataclass(frozen=True, slots=True)
 class TargetCheck:
     host: str
@@ -55,8 +60,10 @@ class TargetCheck:
 
 def _is_public(address: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:
     """`is_global` alone is not enough on every Python version and family, so
-    the disqualifying properties are named explicitly."""
-    return not (
+    the disqualifying properties are named explicitly. They are not enough on
+    their own either: 100.64.0.0/10 (carrier-grade NAT, overlay networks, and the
+    metadata service of one cloud) is neither private nor global."""
+    return address.is_global and address not in _CLOUD_INTERNAL and not (
         address.is_private
         or address.is_loopback
         or address.is_link_local

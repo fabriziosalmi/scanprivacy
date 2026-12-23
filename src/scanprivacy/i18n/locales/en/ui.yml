@@ -551,6 +551,9 @@ verdict:
   not_conformant_note: There are findings that require action before the site can be considered conformant.
   inconclusive_note: "The site was not loaded: this outcome is not a favourable one."
   inconclusive_blocking: observation failed; no finding can be ruled out
+  http_error_note: "The site answered with an error page, not with its own content: this outcome is neither favourable nor unfavourable."
+  notice_unread_note: "The site links a privacy notice that could not be read: check it by hand. This outcome is not a favourable one."
+  notice_unread_blocking: "the linked notice was not read; the findings below may be incomplete"
   rule_error_note: "Some rules could not be evaluated, so this outcome is not a favourable one."
   rule_error_blocking: "a rule could not be evaluated; the findings below may be incomplete"
   robots_skip: the site's robots.txt does not allow the declared user agent to read this URL
@@ -678,6 +681,9 @@ remediation:
       Configure it to be consent-exempt: IP anonymisation of at least two bytes,
       cookieless tracking, Do Not Track honoured.
     prefer_self_hosted: Prefer the self-hosted instance over the cloud service.
+    adobe_fonts_licence: >
+      The Adobe Fonts licence does not allow the files to be served from your own
+      domain: that takes a licence bought from the foundry, or another typeface.
     map_subprocessors: Map the chain of sub-processors and keep it in the register.
     no_adequacy_decision: >
       The destination country has no adequacy decision: removal is the safe
@@ -808,6 +814,10 @@ documents:
     http_status: not available (HTTP {status})
     too_short: too short to be a document ({n} characters)
     not_recognisable: reachable, but does not read like a "{kind}" document
+    not_a_page: "linked, but it is a file ({type}) this engine does not read"
+    language: linked, but in a language this engine cannot read
+    robots: linked, but the site's robots.txt asks not to open it
+    timeout: linked, but it did not answer in time
 
 cookie_policy:
   cookie_list: List of cookies with names and lifetimes

@@ -293,10 +293,11 @@ PM-SEC-01:
 PM-SEC-02:
   title: Referrer-Policy assente o permissiva
   description: >
-    Il sito non impone una politica restrittiva sul referrer. In assenza, ogni
-    richiesta verso terze parti porta con sé l'URL completo della pagina di
-    provenienza: un dato che può rivelare ciò che l'utente stava consultando, e
-    che viene comunicato al terzo senza necessità.
+    Il sito non impone una politica restrittiva sul referrer. In assenza, decide
+    il browser: quelli attuali inviano ai terzi solo il dominio di provenienza,
+    quelli meno recenti l'indirizzo completo della pagina. Una politica
+    permissiva come `unsafe-url` lo invia sempre, e può rivelare ciò che
+    l'utente stava consultando.
   remediation:
     summary: Impostare una Referrer-Policy restrittiva.
     steps:

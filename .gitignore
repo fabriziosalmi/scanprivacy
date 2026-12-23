@@ -55,3 +55,6 @@ uv.lock
 
 # agent worktrees and local tool state
 .claude/
+
+# texts of the Art. 13 corpus: other people's documents, never committed
+.cache/

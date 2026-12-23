@@ -6,6 +6,10 @@
 #
 # Word-boundary matching applies: an alias must be specific enough that it
 # cannot fire on ordinary prose. "meta" matched "metà" once; that is the bar.
+adobe-fonts:
+  aliases:
+  - adobe fonts
+  - typekit
 adobe-analytics:
   aliases:
   - adobe
@@ -216,6 +220,10 @@ youtube-nocookie-note:
   - youtube-nocookie
 
 
+adobe-fonts:
+  aliases:
+  - adobe fonts
+  - typekit
 adobe-analytics:
   aliases:
   - adobe

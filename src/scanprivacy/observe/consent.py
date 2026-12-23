@@ -235,6 +235,7 @@ async def run_refusal_pass(
     try:
         await take_turn()
         before = await observe_in_context(context, url, settings)
+        before.refuse_error_answer()
         markers = list(before.cmp_detected) + (["TCF API"] if before.tcf_api_present else [])
 
         if not before.load_ok:
@@ -268,6 +269,7 @@ async def run_refusal_pass(
         # the choice must survive a reload, or it was not a choice
         await take_turn()
         after = await observe_in_context(context, url, settings)
+        after.refuse_error_answer()
         return ConsentPass(before, after, attempt)
     finally:
         await context.close()
