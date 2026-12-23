@@ -22,8 +22,7 @@ condition:
   # loads inside itself, which it cannot see, configure or prevent.
   vendor_via_embed: false
   vendor_extra_eea: true
-  vendor_consent_class_any:
-  - technical
+  vendor_transfer_to_review: false
 remediation:
   source: vendor
   effort: low

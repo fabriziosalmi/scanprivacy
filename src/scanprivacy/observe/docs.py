@@ -13,6 +13,7 @@ import hashlib
 import html
 import re
 import time
+from collections.abc import Iterator
 from dataclasses import dataclass, field
 from typing import Any
 from urllib.parse import unquote, urlsplit
@@ -56,7 +57,10 @@ ART13_ELEMENTS: dict[str, re.Pattern[str]] = {
     # reader ever sees.
     "contact": re.compile(
         r"[\w.+-]+@[\w-]+\.[\w.]+|pec[:\s]|posta\s+elettronica\s+certificata|"
-        r"cf-protected-email",
+        r"cf-protected-email|"
+        # the article asks for contact details and names no channel: a telephone or a postal address will do
+        r"\b(?:tel|telefono|phone|telephone|cell(?:ulare)?)\b[.:\s]*\+?\d[\d\s./()-]{5,}\d|"
+        r"\b(?:via|viale|piazza|corso|largo|vicolo|strada)\s+(?-i:[A-ZÀ-Ù])[^\d.;]{2,40},?\s*(?:n\.\s*)?\d{1,4}\b[^.;]{0,25}\b\d{5}\b",
         re.I,
     ),
     "dpo": re.compile(
@@ -206,7 +210,10 @@ ART13_ELEMENTS: dict[str, re.Pattern[str]] = {
 # the cases of Art. 37, the profiling paragraph only where there is automated
 # decision-making, and a revision date is good practice rather than law. They
 # are still reported, but never counted as a missing obligation.
-ART13_CONDITIONAL: frozenset[str] = frozenset({"dpo", "profiling", "last_updated"})
+ART13_CONDITIONAL: frozenset[str] = frozenset(
+    # Art. 13(1)(e) says "if any" and 13(1)(f) "where applicable"; a date is good practice
+    {"dpo", "profiling", "last_updated", "recipients", "transfers"}
+)
 
 
 # Cookie-specific elements, relevant when a cookie/tracker was observed.
@@ -224,12 +231,12 @@ COOKIE_ELEMENTS: dict[str, re.Pattern[str]] = {
 MIN_DOCUMENT_CHARS = 200
 """Below this a page is a stub, not a document."""
 
-_BLOCK_OPEN = re.compile(r"<(script|style)(?=[\s>/])", re.I)
+_BLOCK_OPEN = re.compile(r"<(?:(script|style)(?=[\s>/])|!--)", re.I)
 _WS_RE = re.compile(r"\s+")
 
 
 def _strip_blocks(text: str) -> str:
-    """Remove <script> and <style> blocks in linear time.
+    """Remove <script> and <style> blocks, and comments, in linear time.
 
     This used to be `<(script|style)[^>]*>.*?</\\1>`, which rescans to the end of
     the document from every opener that never closes: 160 KB of repeated
@@ -243,6 +250,15 @@ def _strip_blocks(text: str) -> str:
     for opener in _BLOCK_OPEN.finditer(text):
         start = opener.start()
         if start < pos:
+            continue
+        if opener.group(1) is None:
+            # a comment: its text is in the source and on nobody's screen
+            end = text.find("-->", start + 2)  # `<!-->` is a whole comment
+            if end == -1:
+                continue
+            out.append(text[pos:start])
+            out.append(" ")
+            pos = end + 3
             continue
         name = opener.group(1).lower()
         if name in unclosed:
@@ -380,7 +396,22 @@ def _after_denial(clause: str) -> str:
     return clause[ends[-1].end() :] if ends else clause
 
 
+# "Google Analytics non viene utilizzato", "Hotjar is not used here": the denial follows the name.
+_DENIED_AFTER = re.compile(
+    r"\)?\s*(?:\([^()]{0,60}\)\s*)?(?:"
+    r"non\s+(?:(?:è|e'|sono|viene|vengono)\s+(?:più\s+)?)?"
+    r"(?:usat|utilizzat|impiegat|attiv|present|installat|caricat|abilitat)\w*"
+    r"|(?:(?:is|are)\s+(?:not|never|no\s+longer)|isn['\u2019]t|aren['\u2019]t)\s+(?:currently\s+)?"
+    r"(?:used|enabled|active|present|installed|loaded|in\s+use))\b"
+    # "is not used without your consent", "non viene caricato prima del consenso": it is used
+    r"(?!(?:\s+\w+){0,3}?\s+(?:senza|without|prima|before|until|unless|finché|fino|se|if|salvo|per|to|for)\b)",
+    re.I,
+)
+
+
 def _is_negated(text: str, match: re.Match[str], window: int = 90) -> bool:
+    if _DENIED_AFTER.match(text, match.end()):
+        return True
     before = text[max(0, match.start() - window) : match.start()]
     # only the closest clause counts: a negation before a full stop is unrelated
     clause = _after_denial(re.split(r"[.;:!?]\s", before)[-1])
@@ -395,11 +426,47 @@ def _snippet(text: str, match: re.Match[str] | None, width: int = 110) -> str:
     return ("… " if start else "") + text[start:end].strip() + (" …" if end < len(text) else "")
 
 
-def _affirmed(low: str, alias: str) -> bool | None:
+# Product names that are also ordinary words: only the capitalised form is the product.
+_ORDINARY_WORDS = frozenset({"clarity", "plausible"})
+
+
+def _mentions(text: str, alias: str) -> Iterator[re.Match[str]]:
+    if alias in _ORDINARY_WORDS:
+        return re.finditer(rf"(?<!\w)(?:{alias.capitalize()}|{alias.upper()})(?!\w)", text)
+    return re.finditer(rf"(?<!\w){re.escape(alias)}(?!\w)", text, re.I)
+
+
+# "Follow us on Facebook", "Source on GitHub": a link to a profile is where the site publishes, not a
+# recipient of the visitor's data. A link to the company's own policy or help page is another matter.
+_PROFILE_LINK = re.compile(
+    r"<a\b[^<>]*?\bhref=[\"']?https?://(?:[\w-]+\.)*(?:facebook|instagram|linkedin|twitter|x|youtube|tiktok|"
+    r"github|vimeo)\.com/(?![^\"'<>\s]*(?:privacy|polic|legal|terms|cookie|help|about|setting|business|ads))"
+    r"[^\"'<>\s]+[^<>]*>",
+    re.I,
+)
+
+
+def _without_profile_links(html_source: str) -> str:
+    out: list[str] = []
+    pos = 0
+    low = html_source.lower()
+    for link in _PROFILE_LINK.finditer(html_source):
+        if link.start() < pos:
+            continue
+        end = low.find("</a", link.end())
+        if end == -1:
+            break
+        out.append(html_source[pos : link.start()])
+        pos = end
+    out.append(html_source[pos:])
+    return "".join(out)
+
+
+def _affirmed(text: str, alias: str) -> bool | None:
     """True if `alias` is mentioned outside a denial, False if only inside one."""
     seen = None
-    for m in re.finditer(rf"(?<!\w){re.escape(alias)}(?!\w)", low):
-        if not _is_negated(low, m):
+    for m in _mentions(text, alias):
+        if not _is_negated(text, m):
             return True
         seen = False
     return seen
@@ -412,13 +479,12 @@ def _declared_vendors(text: str, vendors: list[Vendor]) -> tuple[list[str], list
     "Vercelli" does not declare Vercel, and "metà" does not declare Meta.
     Returns (dichiarati, negati).
     """
-    low = text.lower()
     declared: list[str] = []
     negated: list[str] = []
     for v in vendors:
         cookie_denied = False
         for alias in sorted(aliases_for(v.id)):
-            mention = _affirmed(low, alias) if alias else None
+            mention = _affirmed(text, alias) if alias else None
             if mention is None:
                 continue
             if mention:
@@ -519,8 +585,8 @@ async def _page_language(page) -> str:
     return str(declared).replace("_", "-").split("-")[0].strip().lower()
 
 
-async def _settled_text(page, url: str, kind: str, settings: Settings) -> str:
-    """The document's text, given the time a page that writes itself with a script needs.
+async def _settled_text(page, url: str, kind: str, settings: Settings) -> tuple[str, str]:
+    """The document's text, and the same without links to social profiles, given the time a page that writes itself with a script needs.
 
     Read once at 700 ms, a notice rendered by the site's own code was an empty page, and an empty
     page was a missing notice. The wait ends as soon as the text reads like the document.
@@ -529,17 +595,20 @@ async def _settled_text(page, url: str, kind: str, settings: Settings) -> str:
     deadline = time.monotonic() + settings.wait_after_load_ms / 1000
     await page.wait_for_timeout(700)
     while True:
-        text = _to_text(await page.content())
+        source = await page.content()
+        text = _to_text(source)
         if fragment and not fragment.startswith(("/", "!")):
-            section = _to_text(await page.evaluate(_SECTION_JS, fragment))
+            section_source = await page.evaluate(_SECTION_JS, fragment)
+            section = _to_text(section_source)
             if len(section) > MIN_DOCUMENT_CHARS and looks_like(kind, section):
-                text = section
+                text, source = section, section_source
         if len(text) > MIN_DOCUMENT_CHARS and looks_like(kind, text):
             break
         if time.monotonic() >= deadline:
             break
         await page.wait_for_timeout(400)
-    return text[: settings.document_max_bytes]
+    limit = settings.document_max_bytes
+    return text[:limit], _to_text(_without_profile_links(source))[:limit]
 
 
 async def fetch_document(
@@ -577,7 +646,7 @@ async def fetch_document(
         if resp is not None and resp.status >= 400:
             text = _to_text(await page.content())[: settings.document_max_bytes]
         else:
-            text = await _settled_text(page, url, kind, settings)
+            text, vendor_text = await _settled_text(page, url, kind, settings)
         ev.text = text
         ev.text_len = len(text)
         reachable = bool(resp and resp.status < 400 and ev.text_len > MIN_DOCUMENT_CHARS)
@@ -611,16 +680,16 @@ async def fetch_document(
                 if m:
                     ev.element_snippets[k] = _snippet(text, m)
             ev.cookie_elements = {k: bool(pat.search(text)) for k, pat in COOKIE_ELEMENTS.items()}
-            ev.declared_vendors, ev.negated_vendors = _declared_vendors(text, all_vendors())
+            ev.declared_vendors, ev.negated_vendors = _declared_vendors(vendor_text, all_vendors())
             for vendor in all_vendors():
                 if vendor.id not in ev.declared_vendors:
                     continue
                 for alias in sorted(aliases_for(vendor.id)):
                     # the quoted passage is the one that declares, not a denial
-                    found = re.finditer(rf"(?<!\w){re.escape(alias)}(?!\w)", text, re.I)
-                    m = next((hit for hit in found if not _is_negated(text, hit)), None)
+                    found = _mentions(vendor_text, alias)
+                    m = next((hit for hit in found if not _is_negated(vendor_text, hit)), None)
                     if m:
-                        ev.vendor_snippets[vendor.id] = _snippet(text, m)
+                        ev.vendor_snippets[vendor.id] = _snippet(vendor_text, m)
                         break
     except Exception as e:
         ev.error = f"{type(e).__name__}: {e}"

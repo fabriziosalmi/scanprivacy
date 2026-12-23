@@ -38,9 +38,15 @@ def _resolve(value: Any, t: Translator) -> Any:
     return value
 
 
+def _country(value: Any, t: Translator) -> Any:
+    return Trusted(t.t("report.country_unknown")) if value == "unknown" else value
+
+
 def _params(params: dict[str, Any], t: Translator) -> dict[str, Any]:
     out: dict[str, Any] = {}
     for name, value in params.items():
+        if name == "jurisdiction":
+            value = _country(value, t)
         resolved = _resolve(value, t)
         out[name] = ", ".join(str(v) for v in resolved) if isinstance(resolved, list) else resolved
     return out
@@ -343,7 +349,10 @@ def _summary(result: ScanResult, t: Translator) -> list[str]:
     undetermined = sum(1 for v in inventory if v.get("transfer") == "undetermined")
     outside = sum(1 for v in inventory if v.get("transfer") != "eea") - undetermined
     undeclared = sum(1 for v in inventory if not v.get("declared"))
-    consent_required = sum(1 for v in inventory if v.get("consent_class") == "required")
+    consent_required = site.get(
+        "consent_required",
+        sum(1 for v in inventory if v.get("consent_class") == "required" and v.get("storage_access")),
+    )
 
     # A page that never loaded has no requests and no storage to report: saying "none observed"
     # would read as a clean result, so the two "none" sentences are left out.
@@ -351,18 +360,18 @@ def _summary(result: ScanResult, t: Translator) -> list[str]:
 
     out: list[str] = []
     if third_parties:
-        sentence = t.t("report.summary.third_parties", n=third_parties)
+        sentence = t.plural("report.summary.third_parties", third_parties)
         if outside:
-            sentence += t.t(
+            sentence += t.plural(
                 "report.summary.third_parties_transfers_all"
                 if outside == third_parties
                 else "report.summary.third_parties_transfers",
-                n=outside,
+                outside,
             )
         if undetermined:
             sentence += t.t("report.summary.third_parties_undetermined", n=undetermined)
         if undeclared:
-            sentence += t.t("report.summary.third_parties_undeclared", n=undeclared)
+            sentence += t.plural("report.summary.third_parties_undeclared", undeclared)
         out.append(sentence.strip() + ".")
     elif observed:
         out.append(t.t("report.summary.third_parties_none"))
@@ -386,18 +395,18 @@ def _summary(result: ScanResult, t: Translator) -> list[str]:
     if cmp_list:
         out.append(t.t("report.summary.consent_present", names=", ".join(cmp_list)))
     elif consent_required:
-        out.append(t.t("report.summary.consent_missing", n=consent_required))
+        out.append(t.plural("report.summary.consent_missing", consent_required))
 
     quick = sum(1 for f in result.findings if f.quick_win)
-    sentence = t.t(
+    sentence = t.plural(
         "report.summary.verdict",
+        len(result.findings),
         grade=verdict.grade.value if verdict else "?",
-        total=len(result.findings),
-        critical=counts.get("critical", 0),
-        high=counts.get("high", 0),
+        critical=t.plural("report.summary.critical", counts.get("critical", 0)),
+        high=t.plural("report.summary.high", counts.get("high", 0)),
     )
     if quick:
-        sentence += t.t("report.summary.verdict_quick", n=quick)
+        sentence += t.plural("report.summary.verdict_quick", quick)
     out.append(sentence.strip() + ".")
     return out
 
@@ -436,6 +445,7 @@ def _inventory(result: ScanResult, t: Translator) -> list[dict[str, Any]]:
             if entry.get("transfer_basis")
             else ""
         )
+        row["jurisdiction"] = _country(entry.get("jurisdiction"), t)
         row["detected_display"] = t.label(entry.get("detected_via", "request"), "Detection")
         rows.append(row)
     return rows

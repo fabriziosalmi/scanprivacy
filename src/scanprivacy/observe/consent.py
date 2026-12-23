@@ -29,6 +29,7 @@ The rules this module works to, in order:
 
 from __future__ import annotations
 
+import asyncio
 import logging
 
 from dataclasses import asdict, dataclass, field
@@ -161,6 +162,9 @@ async def _identify(page, platforms: list[ConsentPlatform]) -> ConsentPlatform |
     return None
 
 
+_REFUSAL_TIMEOUT_S = 10
+
+
 async def refuse(page, platform: ConsentPlatform) -> RefusalAttempt:
     base = RefusalAttempt(
         outcome=FAILED,
@@ -175,7 +179,12 @@ async def refuse(page, platform: ConsentPlatform) -> RefusalAttempt:
     if platform.method == "api":
         base.action = platform.expression
         try:
-            await page.evaluate(f"() => {{ {platform.expression}; }}")
+            # every call is awaited: a platform that records the choice through a request answers later
+            calls = "; ".join(f"await ({call.strip()})" for call in platform.expression.split(";") if call.strip())
+            await asyncio.wait_for(page.evaluate(f"async () => {{ {calls}; }}"), _REFUSAL_TIMEOUT_S)
+        except TimeoutError:
+            base.detail = "the refusal call did not settle"
+            return base
         except Exception as exc:
             base.detail = f"{type(exc).__name__}: {exc}"[:300]
             return base
@@ -260,6 +269,10 @@ async def run_refusal_pass(
                 return ConsentPass(before, None, attempt)
             attempt = await refuse(page, platform)
             attempt.detected_markers = markers
+            if attempt.performed:
+                # Closing at once cut off the platforms that save the choice after a round trip, and the
+                # reload then showed a visitor who had not refused.
+                await page.wait_for_timeout(settings.wait_after_load_ms)
         finally:
             await page.close()
 

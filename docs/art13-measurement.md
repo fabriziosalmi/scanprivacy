@@ -36,6 +36,12 @@ Six elements were widened (controller, purposes, recipients, transfers, retentio
 
 Controller, purposes, retention, rights and complaint were widened to the plain wordings of small sites, which this corpus of larger organisations does not contain. The documents were fetched again: all had changed since they were labelled, and four could not be read (`en-github`, `en-python`, `it-amazon`, `it-istat`). On the other 17 the result is identical before and after (precision 0.94, recall 0.90, 9 false positives), so the check shows no harm on this corpus; it does not measure the gain. The wordings and their look-alikes are pinned in `tests/test_false_accusations.py`.
 
+### Check of 2026-12-23 (0.1.11)
+
+A telephone number and an Italian postal address count as contact details, as the rubric of this corpus already said. On the same 17 documents the result is one more false positive (10 instead of 9, precision 0.93): a public body whose notice gives no contact, with the address of the body in the footer of the page.
+
+Recipients and transfers are now listed among the elements due only in certain cases: Art. 13(1)(e) says "if any" and 13(1)(f) "where applicable".
+
 ## What is still missed or wrong
 
 - **A controller named but not called one.** Five notices identify who they are ("Mozilla (that's us)", "the Wikimedia Foundation operates the sites") without the word controller. No pattern can tell that from any sentence with a company name in it. These stay reported as missing, which is arguable under the article and is the safe direction.

@@ -41,11 +41,11 @@ nis2:21.2.h: "Art. 21.2.h Dir. (UE) 2022/2555 (NIS2): crittografia e cifratura"
 # ------------------------------------------------------ Italia (giurisdizione)
 it:privacy-code:122: Art. 122 del Codice privacy (D.lgs. 196/2003)
 it:garante:cookie-2021: Linee guida del Garante su cookie e altri strumenti di tracciamento, 10 giugno 2021
-it:garante:cookie-2021-4: "Linee guida del Garante sui cookie, 10 giugno 2021, § 4: blocco preventivo"
+it:garante:cookie-2021-4: "Linee guida del Garante sui cookie, 10 giugno 2021, blocco preventivo"
 it:const:97: "Art. 97 della Costituzione: buon andamento della pubblica amministrazione"
 it:law-241:1: "Art. 1 L. 241/1990: economicità dell'azione amministrativa"
 it:agid:transparency: "AgID: obblighi di trasparenza per i soggetti pubblici"
-it:agid:comms-protection: "Misure minime AgID di sicurezza ICT: protezione delle comunicazioni"
+it:agid:comms-protection: "Misure minime AgID di sicurezza ICT (pubbliche amministrazioni): protezione delle comunicazioni"
 it:agid:economy: Economicità nell'acquisizione di servizi da parte dei soggetti pubblici
 
 # ------------------------------------------------- ISO/IEC 27001:2022 Annex A
@@ -63,15 +63,15 @@ iso27001:A.8.26: "ISO/IEC 27001:2022 A.8.26: requisiti di sicurezza applicativa"
 iso27001:A.8.28: "ISO/IEC 27001:2022 A.8.28: codifica sicura"
 
 # ------------------------------------------------------- ISO/IEC 27701:2019
-iso27701:7.2.2: "ISO/IEC 27701 7.2.2: individuazione della base giuridica"
-iso27701:7.2.3: "ISO/IEC 27701 7.2.3: quando e come raccogliere il consenso"
-iso27701:7.2.6: "ISO/IEC 27701 7.2.6: contratti con i responsabili del trattamento"
-iso27701:7.2.8: "ISO/IEC 27701 7.2.8: registrazioni relative al trattamento"
-iso27701:7.3.1: "ISO/IEC 27701 7.3.1: individuazione e adempimento degli obblighi verso gli interessati"
-iso27701:7.3.2: "ISO/IEC 27701 7.3.2: determinazione delle informazioni da fornire agli interessati"
-iso27701:7.3.3: "ISO/IEC 27701 7.3.3: informazioni fornite agli interessati"
-iso27701:7.3.5: "ISO/IEC 27701 7.3.5: meccanismi per modificare o revocare il consenso"
-iso27701:7.5.1: "ISO/IEC 27701 7.5.1: base per il trasferimento fra giurisdizioni"
+iso27701:7.2.2: "ISO/IEC 27701:2019 7.2.2: individuazione della base giuridica"
+iso27701:7.2.3: "ISO/IEC 27701:2019 7.2.3: quando e come raccogliere il consenso"
+iso27701:7.2.6: "ISO/IEC 27701:2019 7.2.6: contratti con i responsabili del trattamento"
+iso27701:7.2.8: "ISO/IEC 27701:2019 7.2.8: registrazioni relative al trattamento"
+iso27701:7.3.1: "ISO/IEC 27701:2019 7.3.1: individuazione e adempimento degli obblighi verso gli interessati"
+iso27701:7.3.2: "ISO/IEC 27701:2019 7.3.2: determinazione delle informazioni da fornire agli interessati"
+iso27701:7.3.3: "ISO/IEC 27701:2019 7.3.3: informazioni fornite agli interessati"
+iso27701:7.3.4: "ISO/IEC 27701:2019 7.3.4: meccanismi per modificare o revocare il consenso"
+iso27701:7.5.1: "ISO/IEC 27701:2019 7.5.1: base per il trasferimento fra giurisdizioni"
 
 # ------------------------------------------ SOC 2 (AICPA Trust Services Criteria)
 soc2:CC6.6: "SOC 2 CC6.6: misure di sicurezza logica contro minacce esterne"
@@ -85,6 +85,6 @@ soc2:P6.1: "SOC 2 P6.1: consenso alla comunicazione a terzi"
 
 gdpr:35: "Art. 35 GDPR: valutazione d'impatto sulla protezione dei dati"
 gdpr:35.7: "Art. 35.7 GDPR: contenuto minimo della valutazione"
-edpb:wp248: "Linee guida EDPB WP248 rev.01: criteri per un rischio elevato probabile"
+edpb:wp248: "Linee guida WP248 rev.01 (Gruppo art. 29, fatte proprie dall'EDPB): criteri per un rischio elevato probabile"
 edpb:recommendations-01-2020: "Raccomandazioni EDPB 01/2020: misure supplementari per i trasferimenti"
-iso27701:7.2.5: "ISO/IEC 27701 7.2.5: valutazione d'impatto sulla privacy"
+iso27701:7.2.5: "ISO/IEC 27701:2019 7.2.5: valutazione d'impatto sulla privacy"

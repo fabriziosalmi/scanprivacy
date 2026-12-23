@@ -157,7 +157,11 @@ def _forms(ctx: Context) -> list[Subject]:
                 kind=SubjectKind.FORM,
                 slug=fact.slug,
                 node_id=f"page:{fact.pages[0]}" if fact.pages else f"site:{ctx.site_domain}",
-                params={"action": form.action, "action_host": form.action_host},
+                params={
+                    "page": form.page_url or ctx.obs.final_url,
+                    "action": form.action,
+                    "action_host": form.action_host,
+                },
                 evidence={
                     "action": form.action,
                     "method": form.method,

@@ -85,7 +85,7 @@ def test_an_error_page_is_not_assessed_as_the_site(status):
     assert result.verdict.grade is Grade.INCONCLUSIVE and not result.findings
     assert result.verdict.note_key == "verdict.http_error_note"
     assert result.observation["browser"]["status"] == status, "the evidence keeps what was answered"
-    for locale, denied, said in (("it", "non conforme", "non concludente"), ("en", "not conformant", "inconclusive")):
+    for locale, denied, said in (("it", "rilievi critici o alti sui", "non concludente"), ("en", "critical or high findings on", "inconclusive")):
         for report in (render(result, locale), render_html(result, locale)):
             assert denied not in report and said in report
 

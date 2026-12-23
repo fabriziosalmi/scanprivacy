@@ -8,7 +8,7 @@
 # what the page itself exposes to a visitor who opens it.
 id: PM-IAM-01
 severity: high
-confidence: certain
+confidence: probable
 subject: cookie
 tags:
 - identity
@@ -20,6 +20,7 @@ references:
 - soc2:CC6.6
 condition:
   cookie_looks_like_session: true
+  cookie_third_party: false
   cookie_attribute_missing: httponly
 remediation:
   source: rule

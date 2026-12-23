@@ -83,13 +83,18 @@ def _parse_rules(files: list[Path], pass_: str) -> list[Rule]:
     return rules
 
 
+def _needs_a_header(condition: dict[str, Any]) -> bool:
+    """Whether only a response header can satisfy the rule."""
+    return any(name in condition for name in ("header_missing", "header_regex_not_matching", "hsts_not_in_force"))
+
+
 def _remediation(rule: Rule, ctx: Context, subject: Subject) -> RemediationRef:
     params = dict(subject.params)
     if ctx.platform_id:
         params["platform_hint_key"] = f"platform.{ctx.platform_id}.hint"
         params["platform_name"] = ctx.platform_name
     # Only for rules a response header alone can satisfy; see `_extra_evidence`.
-    if "header_missing" in rule.condition and ctx.fixed_header_platform:
+    if _needs_a_header(rule.condition) and ctx.fixed_header_platform:
         params["platform_constraint_key"] = (
             f"remediation.constraint.{ctx.fixed_header_platform}"
         )
@@ -157,7 +162,7 @@ def _extra_evidence(rule: Rule, ctx: Context, subject: Subject) -> dict[str, Any
     if "tls_classification" in condition and ctx.tls:
         extra["issuer"] = ctx.tls.issuer_org or ctx.tls.issuer_cn
         extra["expiry"] = ctx.tls.not_after
-    if "header_missing" in condition or "header_regex_not_matching" in condition:
+    if _needs_a_header(condition):
         extra["observed_headers"] = sorted(ctx.obs.response_headers.keys())
         # A response header is the only way to satisfy this rule, and some
         # hosting serves a fixed set nobody using it can add to. The finding

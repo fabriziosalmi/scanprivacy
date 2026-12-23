@@ -17,7 +17,7 @@
   <div class="sommario">
     <p>{{ headline }}</p>
     {% if summary.quick_wins %}
-    <p>{{ t.t('fleet.quick_wins', n=summary.quick_wins) }}</p>
+    <p>{{ t.plural('fleet.quick_wins', summary.quick_wins) }}</p>
     {% endif %}
   </div>
 

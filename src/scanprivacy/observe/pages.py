@@ -34,7 +34,7 @@ KINDS: tuple[tuple[str, re.Pattern[str]], ...] = (
     (
         "form",
         re.compile(
-            r"/(modul|form|preventiv|quote|richiest|iscri|signup|sign-up|register|registrazione|"
+            r"/(modul|forms?(?=[/.?_-]|$)|preventiv|quote|richiest|iscri|signup|sign-up|register|registrazione|"
             r"newsletter|segnalazion|reclam)",
             re.I,
         ),
@@ -59,8 +59,8 @@ KINDS: tuple[tuple[str, re.Pattern[str]], ...] = (
 # Documents with their own reader: fetching them here would double the work and
 # double the requests.
 LEGAL_PATH = re.compile(
-    r"/(privacy|cookie|informativa|datenschutz|note-legali|termini|terms|legal|impressum|"
-    r"mentions-legales|aviso-legal|accessibilit)",
+    r"/(?:(?:privacy|cookie|informativa|datenschutz|note-legali|impressum|mentions-legales|aviso-legal|"
+    r"accessibilit)|(?:termini|terms|legal)(?:[-_](?:e|di|d|and|of|use|uso|service|servizio|condi|notice|privacy)[\w-]*)?(?=[/.?]|$))",
     re.I,
 )
 
@@ -76,8 +76,8 @@ NON_PAGE_SUFFIX = re.compile(
 # posture is "do what a visitor's browser does when it opens a page", and a
 # visitor does not open /logout by accident.
 DESTRUCTIVE_PATH = re.compile(
-    r"/(logout|signout|sign-out|esci|disconnect|delete|remove|unsubscribe|cancella|"
-    r"disiscri|reset|checkout|carrello|cart|payment|pagamento|admin|wp-admin)",
+    r"/(?:logout|signout|sign-out|esci|disconnect\w*|delete\w*|remove\w*|unsubscribe|cancella\w*|disiscri\w*|reset|checkout|"
+    r"carrello|cart|payments?|pagament[oi]|admin\w*|wp-admin)(?:[-_][\w-]*)?(?=[/.?]|$)",
     re.I,
 )
 

@@ -15,7 +15,6 @@ tags:
 references:
 - ai-act:50
 - gdpr:13
-- gdpr:22
 condition:
   ai_marker_any:
   - ai-chat-widget

@@ -31,7 +31,7 @@ from .observe.browser import obs_to_dict, observe_url, launch_browser
 from .observe.discover import fallback_candidates, linked_why, pick_documents
 from .observe.docs import DocumentEvidence, doc_to_dict, fetch_document, fetch_documents
 from .observe.consent import run_refusal_pass
-from .observe.pages import select_pages, sibling_hosts
+from .observe.pages import same_deployment, select_pages, sibling_hosts
 from .observe.egress import EgressProxy
 from .observe.rate import PerHostLimiter
 from .observe.robots import RobotsCache
@@ -218,6 +218,13 @@ async def _scan(
                         continue
                     await limiter.wait(urlsplit(candidate.url).netloc)
                     page = await observe_url(browser, candidate.url, settings)
+                    landed = urlsplit(page.final_url or candidate.url).netloc
+                    if page.load_ok and not same_deployment(landed, entry.host):
+                        # a link of this site that leads to another one: what is there is not this site's
+                        page_plan.append(
+                            {"url": candidate.url, "kind": candidate.kind, "why": "page_choice.left_site"}
+                        )
+                        continue
                     pages.append(page)
                     page_plan.append(
                         {"url": candidate.url, "kind": candidate.kind, "why": candidate.why}
@@ -264,6 +271,7 @@ async def _scan(
         "platform": ctx.platform_name,
         "platform_id": ctx.platform_id,
         "cmp": ctx.cmp_detected,
+        "consent_required": len(ctx.consent_required_vendors),
         "third_parties": len(ctx.third_party_vendors),
         "cookies": len(ctx.cookies),
         "storage": len(ctx.storage),

@@ -15,6 +15,8 @@ import ssl
 from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 
+import certifi
+
 FREE_CA_MARKERS = ("let's encrypt", "lets encrypt", "zerossl", "buypass", "google trust services", "actalis free")
 COMMERCIAL_CA_MARKERS = (
     "digicert", "sectigo", "globalsign", "comodo", "entrust", "thawte", "geotrust",
@@ -74,7 +76,9 @@ def _classify(org: str | None, cn: str | None) -> str:
 
 def _probe_sync(host: str, port: int = 443, timeout: float = 8.0, connect_to: str | None = None) -> TlsInfo:
     info = TlsInfo(ok=False, host=host)
-    ctx = ssl.create_default_context()
+    # The public roots, not those of this machine: behind a company proxy the local store also accepts
+    # the proxy's certificate, and the report then showed it as the site's.
+    ctx = ssl.create_default_context(cafile=certifi.where())
     try:
         with socket.create_connection((connect_to or host, port), timeout=timeout) as sock:
             with ctx.wrap_socket(sock, server_hostname=host) as tls:
@@ -96,6 +100,8 @@ def _probe_sync(host: str, port: int = 443, timeout: float = 8.0, connect_to: st
             info.days_to_expiry = (dt - datetime.now(timezone.utc)).days
         info.classification = _classify(info.issuer_org, info.issuer_cn)
         info.ok = True
+    except ssl.SSLCertVerificationError as e:
+        info.error = f"not issued by a public authority, or replaced on the way by a proxy: {e.verify_message}"
     except Exception as e:
         info.error = f"{type(e).__name__}: {e}"
     return info

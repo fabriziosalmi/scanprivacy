@@ -29,6 +29,11 @@ class RobotsCache:
             )
         except httpx.HTTPError:
             return None
+        if r.status_code >= 500:
+            # RFC 9309, 2.3.1.4: a server error leaves the site's wishes unknown, so nothing is read
+            rp = RobotFileParser()
+            rp.disallow_all = True
+            return rp
         if r.status_code >= 400:
             return None  # no robots.txt reachable -> permitted, but recorded upstream
         rp = RobotFileParser()

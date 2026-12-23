@@ -121,9 +121,10 @@ report:
   subtitle_observed: "Passive observation of the public page · {timestamp} UTC"
   subtitle_url: "Page observed"
   subtitle_scan: "Scan reference"
-  verdict_conformant: conformant on the points observed
-  verdict_not_conformant: not conformant on the points observed
+  verdict_conformant: no critical or high finding on the points observed
+  verdict_not_conformant: critical or high findings on the points observed
   verdict_inconclusive: inconclusive
+  country_unknown: a country not determined
   footer: "scanprivacy · passive assessment · not legal advice"
 
   stability:
@@ -278,9 +279,13 @@ report:
       digest ties the report to the observation attached to it; it is not stable
       across runs, because sites change, which is exactly what makes it possible
       to prove that they did.
-    quick_wins: >
-      <strong>{n} low-effort fixes on high or critical findings.</strong> These
-      come first: {ids}.
+    quick_wins:
+      one: >
+        <strong>1 low-effort fix on a high or critical finding.</strong> It
+        comes first: {ids}.
+      other: >
+        <strong>{n} low-effort fixes on high or critical findings.</strong> These
+        come first: {ids}.
     truncated_requests: >
       Showing {shown} of {total} requests; the complete list, with full URLs, is
       in the attached JSON.
@@ -292,13 +297,23 @@ report:
     unusable_document: reachable but not recognisable as a "{kind}" document
 
   summary:
-    third_parties: >
-      On loading the page, with no interaction from the user, the site contacted
-      <strong>{n} third parties</strong>
-    third_parties_transfers: ", {n} of which process data outside the European Economic Area"
-    third_parties_transfers_all: ", all of which process data outside the European Economic Area"
+    third_parties:
+      one: >
+        On loading the page, with no interaction from the user, the site contacted
+        <strong>1 third party</strong>
+      other: >
+        On loading the page, with no interaction from the user, the site contacted
+        <strong>{n} third parties</strong>
+    third_parties_transfers:
+      one: ", 1 of which processes data outside the European Economic Area"
+      other: ", {n} of which process data outside the European Economic Area"
+    third_parties_transfers_all:
+      one: ", which processes data outside the European Economic Area"
+      other: ", all of which process data outside the European Economic Area"
     third_parties_undetermined: "; for {n} the country could not be determined"
-    third_parties_undeclared: "; <strong>{n} are not named</strong> in the published legal documents"
+    third_parties_undeclared:
+      one: "; <strong>1 is not named</strong> in the published legal documents"
+      other: "; <strong>{n} are not named</strong> in the published legal documents"
     third_parties_none: >
       No request to any third party was observed when the page loaded: the site
       serves everything from its own domain.
@@ -314,14 +329,30 @@ report:
       one: ", 1 of which is attributable to tracking"
       other: ", {n} of which are attributable to tracking"
     storage_none: No cookie and no write to the terminal on first visit.
-    consent_missing: >
-      {n} of the services observed require prior consent, but no mechanism to
-      collect it was detected on the page.
+    consent_missing:
+      one: >
+        1 of the services observed requires prior consent, but no mechanism to
+        collect it was detected on the page.
+      other: >
+        {n} of the services observed require prior consent, but no mechanism to
+        collect it was detected on the page.
     consent_present: "A consent mechanism is present ({names})."
-    verdict: >
-      The overall outcome is <strong>{grade}</strong>: {total} findings, of which
-      {critical} critical and {high} high
-    verdict_quick: "; {n} can be closed with a low-effort fix"
+    verdict:
+      one: >
+        The overall outcome is <strong>{grade}</strong>: 1 finding, of which
+        {critical} and {high}
+      other: >
+        The overall outcome is <strong>{grade}</strong>: {n} findings, of which
+        {critical} and {high}
+    verdict_quick:
+      one: "; 1 can be closed with a low-effort fix"
+      other: "; {n} can be closed with a low-effort fix"
+    critical:
+      one: 1 critical
+      other: "{n} critical"
+    high:
+      one: 1 high
+      other: "{n} high"
 
   posture_label:
     method: Method
@@ -343,7 +374,7 @@ report:
     consent: >
       no choice is expressed: what the site does to a visitor who has not yet
       decided is what gets observed
-    extra_requests: only the legal documents linked from the page, one per kind
+    extra_requests: "only the legal documents linked from the page, one per kind and, if none is linked, a few conventional addresses"
     intrusive_tests: none (no fuzzing, no enumeration, no access to restricted areas)
     robots: honoured for every URL the engine requests
     user_agent: "{ua}"
@@ -490,7 +521,7 @@ evidence:
   method: Method
   fields: Fields
   privacy_checkbox: Privacy checkbox present
-  missing_elements: Missing elements
+  missing_elements: Elements not recognised
   conditional_elements: Elements due only in certain cases
   document: Document
   consent_required_vendors: Services requiring consent
@@ -549,7 +580,7 @@ record:
 
 verdict:
   conformant_note: No finding of critical or high severity on the page observed.
-  not_conformant_note: There are findings that require action before the site can be considered conformant.
+  not_conformant_note: There are critical or high findings to address. Closing them does not by itself establish conformity.
   inconclusive_note: "The site was not loaded: this outcome is not a favourable one."
   inconclusive_blocking: observation failed; no finding can be ruled out
   http_error_note: "The site answered with an error page, not with its own content: this outcome is neither favourable nor unfavourable."
@@ -557,7 +588,7 @@ verdict:
   notice_unread_blocking: "the linked notice was not read; the findings below may be incomplete"
   rule_error_note: "Some rules could not be evaluated, so this outcome is not a favourable one."
   rule_error_blocking: "a rule could not be evaluated; the findings below may be incomplete"
-  robots_skip: the site's robots.txt does not allow the declared user agent to read this URL
+  robots_skip: the site's robots.txt does not allow the declared user agent to read this URL, or answers with a server error, so that permission cannot be verified
 
 cli:
   scan_summary: "{url} -> {grade} ({n} findings)"
@@ -606,9 +637,9 @@ remediation:
       steps:
         - Establish what {product} is actually used for, and whether a lighter tool covers it.
         - Adopt one of the alternatives below, self-hosted or processed within the EEA.
-        - If {product} has to stay, load it only after explicit consent and declare the transfer in the notice.
+        - If {product} has to stay, load it only after prior consent and declare the transfer in the notice.
     remove_or_consent_gate:
-      summary: Remove {product}, or load it only after explicit consent.
+      summary: Remove {product}, or load it only after prior consent.
       steps:
         - >
           Establish whether {product} still serves an active purpose; if it does
@@ -641,10 +672,10 @@ remediation:
         - Verify in a clean window that no third-party request leaves before a choice is made.
         - "Declare {vendor} in the notice: it processes the proof of consent."
     session_replay:
-      summary: "Session recording: explicit prior consent, or removal."
+      summary: "Session recording: prior consent, or removal."
       steps:
         - Remove {product} if the recordings are not being used for a defined purpose.
-        - "If it stays: explicit prior consent, automatic masking of input fields, a stated retention period."
+        - "If it stays: prior consent, automatic masking of input fields, a stated retention period."
         - Declare {vendor} in the notice, stating what a recording contains.
     identify_unknown:
       summary: Identify what {product} is, decide whether it is needed, and declare it if it stays.
@@ -817,7 +848,7 @@ documents:
     not_recognisable: reachable, but does not read like a "{kind}" document
     not_a_page: "linked, but it is a file ({type}) this engine does not read"
     language: linked, but in a language this engine cannot read
-    robots: linked, but the site's robots.txt asks not to open it
+    robots: linked, but the site's robots.txt does not permit opening it
     timeout: linked, but it did not answer in time
 
 cookie_policy:
@@ -857,6 +888,7 @@ page_choice:
   deep: "a deep page: articles carry embeds a landing page never shows"
   navigation: main navigation
   robots_skip: "not visited: disallowed by robots.txt"
+  left_site: "not considered: the address leads to another site, which needs a scan of its own"
   other_host: >
     not visited: same organisation, different site. A separate deployment
     needs a separate scan: findings from it, reported here, would name the
@@ -943,7 +975,9 @@ consent_pass:
 
 fleet:
   footer: "scanprivacy · fleet assessment · not legal advice"
-  quick_wins: "{n} findings across the estate are low-effort fixes on serious findings."
+  quick_wins:
+    one: "1 finding across the estate is a low-effort fix on a serious problem."
+    other: "{n} findings across the estate are low-effort fixes on serious problems."
   posture:
     courtesy: >
       every target shares one courtesy budget per host: dozens of sites behind one

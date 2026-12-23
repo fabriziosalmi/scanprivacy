@@ -44,7 +44,7 @@ vendors:
   jurisdiction: US
   transfer: non_eea
   storage_access: false
-  consent_class: required
+  consent_class: uncertain
   data_types:
   - ip
   - user_agent
@@ -129,8 +129,8 @@ vendors:
   hosts:
   - www.recaptcha.net
   - recaptcha.net
-  host_suffixes:
-  - /recaptcha
+  address_patterns:
+  - www\.(?:google|gstatic)\.com/recaptcha
   remediation:
     pattern: replace_with_eu_alternative
     alternatives:
@@ -154,6 +154,8 @@ vendors:
   - maps.googleapis.com
   - maps.gstatic.com
   - maps.google.com
+  address_patterns:
+  - www\.google\.[a-z.]+/maps
   remediation:
     pattern: click_to_load
     alternatives:
@@ -215,6 +217,9 @@ vendors:
   - securepubads.g.doubleclick.net
   - stats.g.doubleclick.net
   - adservice.google.com
+  host_suffixes:
+  - .doubleclick.net
+  - .googlesyndication.com
   remediation:
     pattern: remove_or_consent_gate
     extra_steps:
@@ -260,12 +265,31 @@ vendors:
   transfer_basis: dpf
   hosts:
   - connect.facebook.net
-  - www.facebook.com
-  - facebook.com
+  address_patterns:
+  - (?:www\.)?facebook\.com/tr(?:/|\?|$)
   remediation:
     pattern: remove_or_consent_gate
     extra_steps:
     - record_in_ropa
+- id: facebook-embed
+  vendor: Meta Platforms Ireland Ltd
+  product: Facebook (embedded content)
+  category: social
+  jurisdiction: US
+  transfer: non_eea
+  storage_access: true
+  consent_class: required
+  data_types:
+  - ip
+  - visitor_id
+  transfer_basis: dpf
+  hosts:
+  - www.facebook.com
+  - facebook.com
+  address_patterns:
+  - connect\.facebook\.net/[^/]+/(?:sdk|all)
+  remediation:
+    pattern: click_to_load
 - id: instagram
   vendor: Meta Platforms Ireland Ltd
   product: Instagram embed
@@ -315,9 +339,24 @@ vendors:
   hosts:
   - snap.licdn.com
   - px.ads.linkedin.com
-  - www.linkedin.com
   remediation:
     pattern: remove_or_consent_gate
+- id: linkedin-embed
+  vendor: LinkedIn Ireland Unlimited Company
+  product: LinkedIn (embedded content)
+  category: social
+  jurisdiction: US
+  transfer: non_eea
+  storage_access: true
+  consent_class: required
+  data_types:
+  - ip
+  - visitor_id
+  hosts:
+  - www.linkedin.com
+  - platform.linkedin.com
+  remediation:
+    pattern: click_to_load
 - id: shields-io
   vendor: Shields.io
   product: Shields.io badge
@@ -376,7 +415,7 @@ vendors:
   jurisdiction: US
   transfer: non_eea
   storage_access: false
-  consent_class: required
+  consent_class: uncertain
   data_types:
   - ip
   - user_agent
@@ -462,8 +501,8 @@ vendors:
   vendor: InnoCraft Ltd
   product: Matomo Cloud
   category: analytics
-  jurisdiction: DE
-  transfer: eea
+  jurisdiction: NZ
+  transfer: adequacy
   storage_access: true
   consent_class: uncertain
   data_types:
@@ -626,7 +665,7 @@ vendors:
   jurisdiction: US
   transfer: non_eea
   storage_access: false
-  consent_class: required
+  consent_class: uncertain
   data_types:
   - ip
   - user_agent
@@ -642,7 +681,7 @@ vendors:
   jurisdiction: US
   transfer: non_eea
   storage_access: false
-  consent_class: required
+  consent_class: uncertain
   data_types:
   - ip
   - user_agent
@@ -658,7 +697,7 @@ vendors:
   jurisdiction: US
   transfer: non_eea
   storage_access: false
-  consent_class: required
+  consent_class: uncertain
   data_types:
   - ip
   - user_agent
@@ -668,13 +707,13 @@ vendors:
   remediation:
     pattern: self_host_asset
 - id: jquery-cdn
-  vendor: jQuery Foundation / StackPath
+  vendor: OpenJS Foundation
   product: code.jquery.com
   category: cdn
   jurisdiction: US
   transfer: non_eea
   storage_access: false
-  consent_class: required
+  consent_class: uncertain
   data_types:
   - ip
   - user_agent
@@ -684,13 +723,13 @@ vendors:
   remediation:
     pattern: self_host_asset
 - id: bootstrap-cdn
-  vendor: StackPath / MaxCDN
+  vendor: BootstrapCDN
   product: BootstrapCDN
   category: cdn
   jurisdiction: US
   transfer: non_eea
   storage_access: false
-  consent_class: required
+  consent_class: uncertain
   data_types:
   - ip
   - user_agent
@@ -708,7 +747,7 @@ vendors:
   jurisdiction: US
   transfer: non_eea
   storage_access: false
-  consent_class: required
+  consent_class: uncertain
   data_types:
   - ip
   - user_agent
@@ -730,7 +769,7 @@ vendors:
   jurisdiction: US
   transfer: non_eea
   storage_access: false
-  consent_class: required
+  consent_class: uncertain
   data_types:
   - email_hash
   - ip
@@ -760,6 +799,23 @@ vendors:
   hosts:
   - stats.wp.com
   - pixel.wp.com
+  remediation:
+    pattern: remove_or_consent_gate
+    extra_steps:
+    - jetpack_disable_stats
+- id: wordpress-cdn
+  vendor: Automattic, Inc.
+  product: WordPress.com file and image CDN
+  category: cdn
+  jurisdiction: US
+  transfer: non_eea
+  storage_access: false
+  consent_class: uncertain
+  data_types:
+  - ip
+  - user_agent
+  - referer
+  hosts:
   - s0.wp.com
   - s1.wp.com
   - s2.wp.com
@@ -767,9 +823,7 @@ vendors:
   host_suffixes:
   - .wp.com
   remediation:
-    pattern: remove_or_consent_gate
-    extra_steps:
-    - jetpack_disable_stats
+    pattern: self_host_asset
 - id: youtube-nocookie-note
   vendor: Google Ireland Ltd
   product: youtube-nocookie
@@ -1093,7 +1147,7 @@ vendors:
   product: CookieYes
   category: consent
   jurisdiction: GB
-  transfer: non_eea
+  transfer: adequacy
   storage_access: true
   consent_class: technical
   data_types:
@@ -1269,9 +1323,25 @@ vendors:
   - vercel.app
   host_suffixes:
   - .vercel.app
-  - .vercel-insights.com
   remediation:
     pattern: declare_processor
+- id: vercel-analytics
+  vendor: Vercel Inc.
+  product: Vercel Web Analytics
+  category: analytics
+  jurisdiction: US
+  transfer: non_eea
+  storage_access: false
+  consent_class: uncertain
+  data_types:
+  - ip
+  - page_viewed
+  transfer_basis: dpf_scc
+  host_suffixes:
+  - .vercel-insights.com
+  - .vercel-scripts.com
+  remediation:
+    pattern: replace_with_eu_alternative
 - id: netlify
   vendor: Netlify, Inc.
   product: Netlify (hosting/edge)

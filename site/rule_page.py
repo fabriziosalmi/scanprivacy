@@ -22,7 +22,7 @@ SEVERITIES = ("critical", "high", "medium", "low", "info")
 VALUES = {
     "product": "service", "vendor": "provider", "name": "cookie name", "domain": "cookie domain", "hosts": "hosts",
     "key": "key name", "kind": "browser storage", "lifetime": "lifetime", "action_host": "receiving host",
-    "action": "receiving address", "jurisdiction": "country", "data_types": "categories of data",
+    "page": "page address", "action": "receiving address", "jurisdiction": "country", "data_types": "categories of data",
     "transfer": "outside the EEA",
 }
 FRAMEWORKS = {"gdpr": "GDPR", "eprivacy": "ePrivacy", "nis2": "NIS2", "iso_27001": "ISO 27001", "iso_27701": "ISO 27701", "soc2": "SOC 2", "ai_act": "AI Act"}
