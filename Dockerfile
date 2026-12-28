@@ -5,7 +5,7 @@
 # serving strangers in the operator's name.
 # Pinned by digest: a tag moves, and this image runs a browser against other
 # people's sites. Dependabot proposes the next digest.
-FROM python:3.12-slim-bookworm@sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64
+FROM python:3.12-slim-bookworm@sha256:632b142d1919e68b62ff253ce73cec78dc0ea7ae7809f096f50e36311ac3d0b2
 
 # Which commit this image was built from, so a running instance can be tied to
 # source (AGPL section 13 asks for exactly that). Passed by the build:
